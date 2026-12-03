@@ -67,10 +67,12 @@ function listReleases(dashboard, { kind = 'candidate', version, limit = 10, offs
     nextOffset: offset + limit < matches.length ? offset + limit : null,
     releases: matches.slice(offset, offset + limit).map(({ version, commit, observedAt, runId, url, progress }) => ({
       version, commit, observedAt, runId, url,
-      progress: progress.map(({ environment, status, matchedBy, runId, url, lastSuccess, latestAttempt }) => ({
+      progress: progress.map(({ environment, status, matchedBy, runId, url, lastSuccess, latestAttempt, plannedDeployment, supersededBy }) => ({
         environment, status, matchedBy, runId, url,
         lastSuccess: deployment(lastSuccess),
         latestAttempt: deployment(latestAttempt),
+        ...(plannedDeployment && { plannedDeployment }),
+        ...(supersededBy && { supersededBy }),
       })),
     })),
   };
@@ -106,7 +108,7 @@ function createTools(service) {
     annotations: readOnly,
   }, fromDashboard(service, environmentStatus));
   server.registerTool('list_releases', {
-    description: 'List current IPAFFS release candidates or previous releases with a recorded successful PRD deployment. Each release is identified by its tag and manifest commit. DEV evidence matches the commit. Results cover retained Azure DevOps history and can be paged using nextOffset.',
+    description: 'List IPAFFS release candidates or previous releases with a recorded successful PRD deployment. Each release is identified by its tag and manifest commit. Pending PRE and PRD steps can include a calendar plan for the latest patch or identify a newer patch that has superseded the promotion. Results can be paged using nextOffset.',
     inputSchema: z.strictObject({
       kind: z.enum(['candidate', 'previous']).optional(),
       version: z.string().max(32).regex(/^\d+\.\d+\.\d+$/).optional(),

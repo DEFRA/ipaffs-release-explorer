@@ -219,3 +219,73 @@ test('environment drawer explains unavailable comparisons and supports older res
   context.openReleaseProgress(candidate, progress);
   assert.doesNotMatch(drawer.textContent, /Compare with last different release series/);
 });
+
+test('pending release cards keep planned calendar dates separate from deployment evidence', () => {
+  const { context, drawer } = renderer();
+  const candidate = release();
+  const [, , pre, prd] = candidate.progress;
+  const recorded = '2026-08-19T11:30:00Z';
+  Object.assign(pre, {
+    status: 'awaiting-approval',
+    label: 'Awaiting approval',
+    latestAttempt: { runId: 42, status: 'failed', finishedAt: recorded },
+    plannedDeployment: { date: '2026-08-20', startsAt: null, scope: 'series', version: '4.2' },
+  });
+  Object.assign(prd, {
+    status: 'not-started',
+    label: 'Not started',
+    plannedDeployment: { date: '2026-08-21', startsAt: '2026-08-20T23:30:00Z', scope: 'version', version: candidate.version },
+  });
+  const [devCard, tstCard, preCard, prdCard] = context.releaseProgress(candidate).children[0].children.map(item => item.children[0]);
+  const planned = element => descendants(element).find(child => child.className === 'progress-plan');
+  assert.equal(planned(devCard), undefined);
+  assert.equal(planned(tstCard), undefined);
+  assert.match(preCard.textContent, /Awaiting approval/);
+  assert.equal(descendants(preCard).find(child => child.className === 'progress-time').attributes.datetime, recorded);
+  assert.equal(planned(preCard).attributes.datetime, '2026-08-20');
+  assert.equal(planned(preCard).textContent, 'Planned 20 Aug · series 4.2');
+  assert.match(preCard.attributes['aria-label'], /PRE: Awaiting approval\. Planned 20 Aug · series 4\.2/);
+  assert.equal(planned(prdCard).attributes.datetime, '2026-08-20T23:30:00Z');
+  assert.match(planned(prdCard).textContent, /^Planned 21 Aug[ ,]+(?:at )?00:30$/);
+  assert.equal(linksIn(preCard).length, 0);
+  assert.equal(linksIn(prdCard).length, 0);
+
+  context.openReleaseProgress(candidate, pre);
+  assert.match(drawer.textContent, /Calendar plan/);
+  assert.equal(planned(drawer).textContent, 'Planned 20 Aug 2026 · series 4.2');
+  assert.ok(linksIn(drawer).some(link => link.href === '/calendar'));
+  assert.match(drawer.textContent, /Latest attempt/);
+  context.openReleaseProgress(candidate, prd);
+  assert.match(planned(drawer).textContent, /^Planned 21 Aug 2026[ ,]+(?:at )?00:30 BST$/);
+
+  const history = context.releaseProgress({ ...candidate, history: true });
+  assert.equal(planned(history), undefined, 'previous release cards show recorded deployment evidence only');
+});
+
+test('superseded promotions preserve recorded status and timestamps on the card and in its drawer', () => {
+  const { context, drawer } = renderer();
+  const candidate = release();
+  const pre = candidate.progress[2];
+  const recorded = '2026-08-19T11:30:00Z';
+  Object.assign(pre, {
+    status: 'awaiting-approval',
+    label: 'Awaiting approval',
+    latestAttempt: { runId: 42, status: 'failed', finishedAt: recorded },
+    supersededBy: '4.2.4',
+  });
+  const rendered = context.releaseProgress(candidate);
+  const preCard = rendered.children[0].children[2].children[0];
+  const label = descendants(preCard).find(child => child.className === 'progress-superseded');
+  assert.equal(label.textContent, 'Superseded by 4.2.4');
+  assert.match(preCard.textContent, /Awaiting approval/);
+  assert.equal(descendants(preCard).find(child => child.className === 'progress-time').attributes.datetime, recorded);
+  assert.match(preCard.attributes['aria-label'], /PRE: Awaiting approval\. Superseded by 4\.2\.4/);
+  assert.equal(descendants(rendered).filter(child => child.className === 'progress-superseded').length, 1);
+  assert.doesNotMatch(preCard.textContent, /Planned/);
+
+  context.openReleaseProgress(candidate, pre);
+  assert.match(drawer.textContent, /Awaiting approval/);
+  assert.match(drawer.textContent, /Superseded by 4\.2\.4\. The newer patch has caught up to this release’s recorded deployment progress\./);
+  assert.match(drawer.textContent, /Latest attempt/);
+  assert.doesNotMatch(drawer.textContent, /Calendar plan/);
+});

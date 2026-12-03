@@ -755,15 +755,41 @@ function distinctAttempt(progress) {
   return latest && (!success || latest.runId !== success.runId || latest.attempt !== success.attempt || latest.namespace !== success.namespace || normalizedStatus(recordStatus(latest)) !== normalizedStatus(recordStatus(success)));
 }
 
+function plannedDeploymentTime(release, progress, full = false) {
+  const plan = progress.plannedDeployment;
+  if (release.history || !plan?.date) return null;
+  const parsed = new Date(plan.startsAt || `${plan.date}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const dateOptions = { timeZone: 'Europe/London', day: 'numeric', month: 'short' };
+  if (full) dateOptions.year = 'numeric';
+  if (plan.startsAt) {
+    dateOptions.hour = '2-digit';
+    dateOptions.minute = '2-digit';
+    if (full) dateOptions.timeZoneName = 'short';
+  }
+  const when = new Intl.DateTimeFormat('en-GB', dateOptions).format(parsed);
+  const scope = plan.scope === 'series' ? ` · series ${plan.version}` : '';
+  const time = node('time', 'progress-plan', `Planned ${when}${scope}`);
+  time.setAttribute('datetime', plan.startsAt || plan.date);
+  return time;
+}
+
+function supersededLabel(release, progress) {
+  return !release.history && progress.supersededBy ? `Superseded by ${progress.supersededBy}` : '';
+}
+
 function releaseProgress(release) {
   const list = node('ol', 'release-progress');
-  list.setAttribute('aria-label', `Recorded deployment progress for ${release.version || 'this release'}`);
+  list.setAttribute('aria-label', `Deployment progress for ${release.version || 'this release'}`);
   const entries = progressEntries(release);
   entries.forEach((progress) => {
     const tone = progressTone(progress.status);
     const control = button('', `progress-step progress-${tone}`, () => openReleaseProgress(release, progress));
     const label = progress.label || badge(progress.status).textContent;
-    control.setAttribute('aria-label', `${progress.environment}: ${label}. View evidence for ${release.version || 'this release'}`);
+    const planned = plannedDeploymentTime(release, progress);
+    const superseded = supersededLabel(release, progress);
+    const additionalLabels = [planned?.textContent, superseded].filter(Boolean).map(text => ` ${text}.`).join('');
+    control.setAttribute('aria-label', `${progress.environment}: ${label}.${additionalLabels} View evidence for ${release.version || 'this release'}`);
     if (progress.detail) control.title = progress.detail;
     append(control, node('span', 'progress-environment', progress.environment), node('span', 'progress-label', label));
     const record = release.history ? progress.lastSuccess : progress.latestAttempt || progress.lastSuccess;
@@ -776,6 +802,7 @@ function releaseProgress(release) {
     } else if (release.history && record) control.append(node('span', 'progress-time', 'Completion time not recorded'));
     if (release.history && array(progress.deployments).length > 1) control.append(node('span', 'progress-prior', `${progress.deployments.length} deployments recorded`));
     if (!release.history && progress.lastSuccess && distinctAttempt(progress)) control.append(node('span', 'progress-prior', 'Earlier success recorded'));
+    append(control, planned, superseded && node('span', 'progress-superseded', superseded));
     const qa = record?.qa?.latest;
     if (qa) {
       const presentation = qaPresentation(qa);
@@ -1287,7 +1314,7 @@ function openNamespace(namespace) {
 function openRelease(release) {
   const content = showDetail(release.history ? 'PREVIOUS RELEASE' : 'RELEASE CANDIDATE', release.version || 'Unknown version');
   const summary = release.history ? 'This release has a successful PRD deployment in the scanned ADO history.' : release.confidence === 'recorded' ? 'A release tag was identified in retained pipeline evidence.' : 'This candidate was inferred from existing ADO data. Inspect the evidence before treating it as authoritative.';
-  append(content, node('p', 'detail-summary', summary), append(node('section', 'drawer-section candidate-progress-section'), node('h3', '', release.history ? 'Recorded deployment history' : 'Recorded deployment progress'), releaseProgress(release), node('p', 'progress-caption', release.history ? 'Dates show the latest successful deployment. Select an environment to see all its recorded successful deployments.' : 'Select an environment to inspect the evidence. These records do not show current cluster health.')), detailFields([
+  append(content, node('p', 'detail-summary', summary), append(node('section', 'drawer-section candidate-progress-section'), node('h3', '', release.history ? 'Recorded deployment history' : 'Deployment progress'), releaseProgress(release), node('p', 'progress-caption', release.history ? 'Dates show the latest successful deployment. Select an environment to see all its recorded successful deployments.' : 'Select an environment to inspect the evidence. These records do not show current cluster health.')), detailFields([
     ['Version', release.version], ['Release series', release.series], ['Manifest commit', release.commit || 'Not recorded', 'mono'],
     ...(!release.history ? [['Release branch', release.branch ? cleanRef(release.branch) : 'Not recorded'], ['Outcome', release.outcome ? badge(release.outcome) : 'Not recorded']] : []),
     ['Evidence', badge(release.confidence || 'inferred')], [release.history ? 'Last PRD deployment' : 'Observed', date(release.observedAt, true)], [release.history ? 'PRD pipeline run' : 'Pipeline run', release.runId ? `#${release.runId}` : 'Not recorded'],
@@ -1300,6 +1327,14 @@ function openReleaseProgress(release, progress) {
     ['Environment', progress.environment], ['Release version', release.version], ['Manifest commit', release.commit || 'Not recorded', 'mono'],
     ['Matched by', progress.matchedBy === 'tag-and-commit' ? 'Release tag and manifest commit' : progress.matchedBy === 'commit' ? 'Manifest commit' : 'No confirmed match'],
   ]));
+  const planned = plannedDeploymentTime(release, progress, true);
+  if (planned) {
+    const link = node('a', 'button text', 'Open release calendar');
+    link.href = '/calendar';
+    append(content, append(node('section', 'drawer-section'), node('h3', '', 'Calendar plan'), append(node('p', '', null), planned), link));
+  }
+  const superseded = supersededLabel(release, progress);
+  if (superseded) content.append(node('p', 'drawer-note', `${superseded}. The newer patch has caught up to this release’s recorded deployment progress.`));
   append(content, releaseComparison(progress));
   if (release.history) {
     const deployments = array(progress.deployments).length ? progress.deployments : progress.lastSuccess ? [progress.lastSuccess] : [];

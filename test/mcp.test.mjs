@@ -119,8 +119,13 @@ test('modern Streamable HTTP lists only read tools and returns bounded release a
   const dashboard = sampleDashboard();
   const prior = dashboard.releases.find(release => release.version === '4.1.3');
   const newCommit = 'e'.repeat(40);
-  const replacement = { ...prior, commit: newCommit, runId: 201, progress: [] };
+  const replacement = { ...prior, commit: newCommit, runId: 201, progress: [
+    { environment: 'PRD', status: 'not-started', supersededBy: '4.1.4' },
+  ] };
   dashboard.releases.push(replacement);
+  const plannedDeployment = { date: '2035-03-22', startsAt: null, scope: 'series', version: '4.2' };
+  dashboard.releases.find(release => release.version === '4.2.0').progress
+    .find(progress => progress.environment === 'PRE').plannedDeployment = plannedDeployment;
   dashboard.coverage.push({ label: 'Release candidates', status: 'partial' });
   dashboard.environments.find(row => row.name === 'TST').qa.latest.abandonment = 'abandoned';
   dashboard.infrastructure = {
@@ -187,11 +192,13 @@ test('modern Streamable HTTP lists only read tools and returns bounded release a
   assert.equal(candidates.nextOffset, 1);
   assert.equal(candidates.releases.length, 1);
   assert.equal(candidates.releases[0].version, '4.2.0');
+  assert.deepEqual(candidates.releases[0].progress.find(progress => progress.environment === 'PRE').plannedDeployment, plannedDeployment);
   const second = await call('list_releases', { limit: 1, offset: candidates.nextOffset });
   assert.equal(second.nextOffset, null);
   assert.deepEqual(second.releases.map(({ commit }) => commit), [newCommit]);
   const candidateTag = await call('list_releases', { version: '4.1.3' });
   assert.deepEqual(candidateTag.releases.map(({ commit }) => commit), [newCommit]);
+  assert.equal(candidateTag.releases[0].progress[0].supersededBy, '4.1.4');
   const history = await call('list_releases', { kind: 'previous', version: '4.1.3' });
   assert.deepEqual(history.releases.map(({ version, commit }) => ({ version, commit })), [{ version: '4.1.3', commit: prior.commit }]);
   assert.deepEqual(Object.keys(history.releases[0]).sort(), ['commit', 'observedAt', 'progress', 'runId', 'url', 'version']);

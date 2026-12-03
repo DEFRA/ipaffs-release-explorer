@@ -41,6 +41,17 @@ local time, with an option to open it directly in Google Calendar. Google applie
 the calendar's existing sharing settings. For DEV, set the variable in
 [`ReleaseExplorerDEV`](deploy/README.md#release-calendar).
 
+For a calendar with a public iCalendar feed, Release Explorer shows planned
+PRE and PRD dates on the latest pending patch in each release series. Use
+titles such as `4.2 - Release -> PRE` for a series plan or
+`4.2.1 - Release -> PRD` for a plan for the specific latest patch.
+
+When a newer patch catches up to an older patch's recorded deployment
+progress, Release Explorer labels the older patch's remaining pending
+promotions as superseded. Calendar plans and supersession appear alongside
+the recorded Azure DevOps deployment status. The MCP `list_releases` tool
+returns both signals.
+
 ## Read-only MCP
 
 Release Explorer serves MCP over Streamable HTTP at `/mcp` by default. Select

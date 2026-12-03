@@ -7,11 +7,14 @@ import { createNamespaceClient, attachNamespaceChecks } from './kubernetes.mjs';
 import { attachNamespaceCreators } from './namespace-creator.mjs';
 import { createSecretHealthService } from './secret-health.mjs';
 import { readInfrastructureHistory } from './infrastructure-history.mjs';
+import { attachReleasePlans, readReleasePlans } from './release-calendar.mjs';
 
 const INTERESTING_LOG = /Resolve namespace|^Create namespace$|Set Namespace|Create release branch or next patch tag|Create release refs|Trigger QA pipeline|Publish namespace access URLs|Generate namespace URLs/i;
 const QA_KINDS = ['qa', 'qaDev', 'qaTst'];
 
-export function createDashboardService(config, client, { now = Date.now, namespaceClient = createNamespaceClient({ now }) } = {}) {
+export function createDashboardService(config, client, {
+  now = Date.now, namespaceClient = createNamespaceClient({ now }), fetchCalendar = fetch,
+} = {}) {
   let cached;
   let pending;
   let lastDetails = new Map();
@@ -21,6 +24,7 @@ export function createDashboardService(config, client, { now = Date.now, namespa
 
   async function load() {
     const warnings = [];
+    const releasePlans = readReleasePlans(config.releaseCalendarId, { fetchImpl: fetchCalendar });
     const callsBefore = client.requests;
     const qaPipelines = await Promise.all(Object.entries(config.qaPipelines || {}).map(async ([kind, pipeline]) => {
       try {
@@ -185,6 +189,7 @@ export function createDashboardService(config, client, { now = Date.now, namespa
       }
     });
     const dashboard = buildDashboard({ ...dashboardInput, qaSummaries });
+    attachReleasePlans(dashboard, await releasePlans);
     await vulnerabilities.attach(dashboard, builds);
     await secretHealth.attach(dashboard);
     dashboard.infrastructure = await readInfrastructureHistory(config, client);

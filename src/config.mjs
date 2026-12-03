@@ -60,6 +60,7 @@ export function loadConfig(env = process.env) {
   if (mcpToken !== undefined && !/^[A-Za-z0-9_-]{32,128}$/.test(mcpToken)) {
     throw new Error('RELEASE_EXPLORER_MCP_TOKEN must be 32 to 128 base64url characters when configured.');
   }
+  const releaseCalendarId = env.RELEASE_CALENDAR_ID || null;
   return {
     organization,
     project,
@@ -85,7 +86,8 @@ export function loadConfig(env = process.env) {
     },
     environmentNames: ['DEV', 'TST', 'PRE', 'PRD'],
     devUrls: canonicalDevUrls(env),
-    releaseCalendarUrl: releaseCalendarUrl(env.RELEASE_CALENDAR_ID),
+    releaseCalendarId,
+    releaseCalendarUrl: releaseCalendarUrl(releaseCalendarId),
     kubernetes: { namespaceChecksEnabled: namespaceChecks === 'true' },
     runsPerPipeline: integer('ADO_RUNS_PER_PIPELINE', 100, 1, 100),
     cacheSeconds: integer('ADO_CACHE_SECONDS', 90, 10, 3600),

@@ -79,6 +79,10 @@ direct link to open it in Google Calendar. Access follows the existing Google
 sharing settings. Viewers may need to sign in with an account that can see the
 calendar.
 
+Planned PRE and PRD dates use the calendar's public iCalendar feed. Allow the
+app to reach `calendar.google.com` over HTTPS to load plans. Azure DevOps
+evidence remains available when the feed cannot be read.
+
 ### Read-only MCP
 
 Use `https://<ingressHost>/mcp` from a native MCP client with access to the DEV

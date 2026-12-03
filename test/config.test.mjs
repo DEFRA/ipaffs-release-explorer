@@ -74,7 +74,9 @@ test('release calendar uses the configured Google group calendar and London time
   assert.equal(loadConfig(environment).releaseCalendarUrl, null);
   assert.equal(loadConfig({ ...environment, RELEASE_CALENDAR_ID: '' }).releaseCalendarUrl, null);
   const id = 'release+plans@group.calendar.google.com';
-  const url = new URL(loadConfig({ ...environment, RELEASE_CALENDAR_ID: id }).releaseCalendarUrl);
+  const configured = loadConfig({ ...environment, RELEASE_CALENDAR_ID: id });
+  assert.equal(configured.releaseCalendarId, id);
+  const url = new URL(configured.releaseCalendarUrl);
   assert.equal(url.origin, 'https://calendar.google.com');
   assert.equal(url.pathname, '/calendar/embed');
   assert.equal(url.searchParams.get('src'), id);
