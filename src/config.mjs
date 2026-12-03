@@ -20,6 +20,16 @@ function canonicalDevUrls(env) {
   return { b2c: urls[0], b2b: urls[1] };
 }
 
+function releaseCalendarUrl(id) {
+  if (!id) return null;
+  if (!/^[A-Za-z0-9._+-]{1,200}@group\.calendar\.google\.com$/.test(id)) {
+    throw new Error('RELEASE_CALENDAR_ID must be a Google Calendar group ID.');
+  }
+  const url = new URL('https://calendar.google.com/calendar/embed');
+  url.search = new URLSearchParams({ src: id, ctz: 'Europe/London' });
+  return url.href;
+}
+
 export function loadConfig(env = process.env) {
   const organization = (env.ADO_ORGANIZATION || '').replace(/\/$/, '');
   if (!/^https:\/\/dev\.azure\.com\/[A-Za-z0-9_-]+$/.test(organization)) {
@@ -75,6 +85,7 @@ export function loadConfig(env = process.env) {
     },
     environmentNames: ['DEV', 'TST', 'PRE', 'PRD'],
     devUrls: canonicalDevUrls(env),
+    releaseCalendarUrl: releaseCalendarUrl(env.RELEASE_CALENDAR_ID),
     kubernetes: { namespaceChecksEnabled: namespaceChecks === 'true' },
     runsPerPipeline: integer('ADO_RUNS_PER_PIPELINE', 100, 1, 100),
     cacheSeconds: integer('ADO_CACHE_SECONDS', 90, 10, 3600),

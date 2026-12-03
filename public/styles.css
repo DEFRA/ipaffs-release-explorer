@@ -48,6 +48,10 @@
 .mcp-connection-note{margin-top:16px}
 @media(max-width:420px){.mcp-url-row{grid-template-columns:minmax(0,1fr);justify-items:start}}
 
+.calendar-heading{flex-wrap:wrap;margin:12px 0 20px}
+.calendar-surface{background:#fff}
+.release-calendar{display:block;width:100%;height:clamp(520px,75dvh,760px);border:0}
+
 .infrastructure-latest{grid-template-columns:repeat(3,minmax(0,1fr))}
 .infrastructure-latest>li::after,.infrastructure-progress>li:first-child::after{display:none}
 .infrastructure-release{padding-top:20px}

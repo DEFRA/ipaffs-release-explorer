@@ -20,9 +20,9 @@ for name in ADO_QA_DEV_PIPELINE_ID ADO_QA_TST_PIPELINE_ID ADO_SCAN_PIPELINE_ID A
   fi
   printf -v "$name" '%s' "$value"
 done
-# Optional canonical DEV application links belong in the private variable group.
+# Optional dashboard links and the release calendar ID belong in the private variable group.
 # An absent ADO variable arrives as its literal macro; treat only that exact macro as empty.
-for name in DEV_B2C_URL DEV_B2B_URL; do
+for name in DEV_B2C_URL DEV_B2B_URL RELEASE_CALENDAR_ID; do
   value="${!name:-}"
   # shellcheck disable=SC2016
   if [[ "$value" == '$('"${name}"')' ]]; then
@@ -41,6 +41,11 @@ for name in DEV_B2C_URL DEV_B2B_URL; do
     exit 1
   fi
 done
+calendar_id_pattern='^[A-Za-z0-9._+-]{1,200}@group\.calendar\.google\.com$'
+if [[ -n "$RELEASE_CALENDAR_ID" && ! "$RELEASE_CALENDAR_ID" =~ $calendar_id_pattern ]]; then
+  echo 'RELEASE_CALENDAR_ID must be a Google Calendar group ID ending in @group.calendar.google.com.' >&2
+  exit 1
+fi
 for name in ADO_DEV_PIPELINE_ID ADO_CREATE_RELEASE_PIPELINE_ID ADO_RELEASE_PIPELINE_ID ADO_QA_PIPELINE_ID \
   ADO_QA_DEV_PIPELINE_ID ADO_QA_TST_PIPELINE_ID ADO_SCAN_PIPELINE_ID ADO_SECRET_EXPIRY_PIPELINE_ID; do
   [[ -n "${!name}" ]] || continue
@@ -152,6 +157,7 @@ jq -n --arg repository "$repository" --arg digest "$digest" \
   --arg organization "$ADO_ORGANIZATION" --arg project "$ADO_PROJECT" \
   --arg ingressHost "$INGRESS_HOST" --arg mcpExistingSecret "$MCP_EXISTING_SECRET" \
   --arg devB2cUrl "$DEV_B2C_URL" --arg devB2bUrl "$DEV_B2B_URL" \
+  --arg releaseCalendarId "$RELEASE_CALENDAR_ID" \
   --argjson dev "$ADO_DEV_PIPELINE_ID" --argjson createRelease "$ADO_CREATE_RELEASE_PIPELINE_ID" \
   --argjson release "$ADO_RELEASE_PIPELINE_ID" --argjson qa "$ADO_QA_PIPELINE_ID" \
   --argjson qaDev "${ADO_QA_DEV_PIPELINE_ID:-null}" --argjson qaTst "${ADO_QA_TST_PIPELINE_ID:-null}" \
@@ -161,6 +167,7 @@ jq -n --arg repository "$repository" --arg digest "$digest" \
     ingress:{host:$ingressHost},
     mcp:{existingSecret:$mcpExistingSecret},
     devUrls:{b2c:$devB2cUrl,b2b:$devB2bUrl},
+    releaseCalendarId:$releaseCalendarId,
     ado:{organization:$organization,project:$project,pipelines:{dev:$dev,createRelease:$createRelease,release:$release,qa:$qa,qaDev:$qaDev,qaTst:$qaTst,scan:$scan,secretExpiry:$secretExpiry}}}' \
   > "$DEPLOY_TEMP_DIR/runtime-values.json"
 chmod 600 "$DEPLOY_TEMP_DIR/runtime-values.json"

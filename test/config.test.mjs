@@ -70,6 +70,20 @@ test('MCP bearer authentication is optional and validates configured tokens', ()
   }
 });
 
+test('release calendar uses the configured Google group calendar and London time', () => {
+  assert.equal(loadConfig(environment).releaseCalendarUrl, null);
+  assert.equal(loadConfig({ ...environment, RELEASE_CALENDAR_ID: '' }).releaseCalendarUrl, null);
+  const id = 'release+plans@group.calendar.google.com';
+  const url = new URL(loadConfig({ ...environment, RELEASE_CALENDAR_ID: id }).releaseCalendarUrl);
+  assert.equal(url.origin, 'https://calendar.google.com');
+  assert.equal(url.pathname, '/calendar/embed');
+  assert.equal(url.searchParams.get('src'), id);
+  assert.equal(url.searchParams.get('ctz'), 'Europe/London');
+  for (const value of ['https://calendar.google.com/calendar/embed', 'calendar@example.com', id + '"', id + '\n']) {
+    assert.throws(() => loadConfig({ ...environment, RELEASE_CALENDAR_ID: value }), /RELEASE_CALENDAR_ID/);
+  }
+});
+
 test('canonical DEV URLs are optional and preserve explicitly configured entry paths', () => {
   assert.equal(loadConfig(environment).devUrls, null);
   assert.equal(loadConfig({ ...environment, DEV_B2C_URL: '', DEV_B2B_URL: '' }).devUrls, null);

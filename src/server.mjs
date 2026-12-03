@@ -9,8 +9,11 @@ import { createMcpEndpoint } from './mcp.mjs';
 import { sampleDashboard } from './sample.mjs';
 
 const publicDirectory = fileURLToPath(new URL('../public/', import.meta.url));
+const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const calendarLink = '<a href="/calendar" class="button secondary">Release calendar</a>';
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/calendar', ['calendar.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
@@ -22,7 +25,7 @@ export function createAppServer(config, service) {
   const server = http.createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    response.setHeader('Content-Security-Policy', contentPolicy);
     response.setHeader('Cache-Control', 'no-store');
     const json = (status, data) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -40,9 +43,10 @@ export function createAppServer(config, service) {
         response.setHeader('Allow', 'GET');
         return json(405, { error: { code: 'read_only', message: 'This application accepts read-only GET requests only.' } });
       }
-      // A link from another site can open the dashboard shell. Keep cross-site
-      // API reads and embedded requests blocked, even when their method is GET.
-      const pageNavigation = url.pathname === '/' &&
+      // External links can open the pages as documents. API and embedded reads
+      // still require same-site access.
+      const calendarPage = url.pathname === '/calendar' && config.releaseCalendarUrl;
+      const pageNavigation = (url.pathname === '/' || calendarPage) &&
         request.headers['sec-fetch-mode'] === 'navigate' &&
         request.headers['sec-fetch-dest'] === 'document';
       if (request.headers['sec-fetch-site'] === 'cross-site' && !pageNavigation) {
@@ -62,9 +66,16 @@ export function createAppServer(config, service) {
         const detail = service.run(Number(runMatch[1]));
         return detail ? json(200, detail) : json(404, { error: { code: 'not_in_scan', message: 'This run is outside the current history scan.' } });
       }
-      if (files.has(url.pathname)) {
+      if (files.has(url.pathname) && (url.pathname !== '/calendar' || calendarPage)) {
         const [filename, contentType] = files.get(url.pathname);
-        const body = await readFile(resolve(publicDirectory, filename));
+        let body = await readFile(resolve(publicDirectory, filename));
+        if (url.pathname === '/') {
+          body = body.toString('utf8').replace('<!-- Release calendar link -->', config.releaseCalendarUrl ? calendarLink : '');
+        } else if (calendarPage) {
+          const urlAttribute = config.releaseCalendarUrl.replaceAll('&', '&amp;');
+          body = body.toString('utf8').replaceAll('__RELEASE_CALENDAR_URL__', urlAttribute);
+          response.setHeader('Content-Security-Policy', `${contentPolicy}; frame-src https://calendar.google.com`);
+        }
         response.writeHead(200, { 'Content-Type': contentType });
         return response.end(body);
       }

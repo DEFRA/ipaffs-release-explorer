@@ -33,6 +33,14 @@ The page initially reads live ADO data. A connection problem stays an error;
 sample data is available only through the explicit **Explore sample data** action.
 No live log files or credentials are saved in the application directory.
 
+## Release calendar
+
+Set `RELEASE_CALENDAR_ID` to the group calendar ID from the `src` parameter of
+a Google Calendar embed link. **Release calendar** then opens a calendar in UK
+local time, with an option to open it directly in Google Calendar. Google applies
+the calendar's existing sharing settings. For DEV, set the variable in
+[`ReleaseExplorerDEV`](deploy/README.md#release-calendar).
+
 ## Read-only MCP
 
 Release Explorer serves MCP over Streamable HTTP at `/mcp` by default. Select

@@ -32,6 +32,9 @@ helm template ipaffs-release-explorer "$chart" --namespace ipaffs-release-explor
   "${values[@]}" --set ado.pipelines.scan=107 > "$temp_dir/scan-override.yaml"
 helm template ipaffs-release-explorer "$chart" --namespace ipaffs-release-explorer \
   "${values[@]}" --set ado.pipelines.secretExpiry=108 > "$temp_dir/secret-expiry-override.yaml"
+helm template ipaffs-release-explorer "$chart" --namespace ipaffs-release-explorer \
+  "${values[@]}" --set-string releaseCalendarId=example.release+calendar@group.calendar.google.com \
+  > "$temp_dir/release-calendar.yaml"
 dev_url_values=(
   --set-string devUrls.b2c=https://notifications.dev.example.test
   --set-string devUrls.b2b=https://notifications-int.dev.example.test/notifications
@@ -119,6 +122,10 @@ assert(!resource(baseline, 'ConfigMap').includes('ADO_SCAN_PIPELINE_ID:'), 'Scan
 assert.equal(configValue(read('scan-override.yaml'), 'ADO_SCAN_PIPELINE_ID'), '107');
 assert(!resource(baseline, 'ConfigMap').includes('ADO_SECRET_EXPIRY_PIPELINE_ID:'), 'Secret expiry discovery must work without an override');
 assert.equal(configValue(read('secret-expiry-override.yaml'), 'ADO_SECRET_EXPIRY_PIPELINE_ID'), '108');
+assert.equal(configValue(baseline, 'RELEASE_CALENDAR_ID'), '', 'The release calendar must have no public default ID');
+const releaseCalendar = read('release-calendar.yaml');
+assert.equal(configValue(releaseCalendar, 'RELEASE_CALENDAR_ID'), 'example.release+calendar@group.calendar.google.com');
+assert.notEqual(configChecksum(baseline), configChecksum(releaseCalendar), 'Configuring the release calendar must trigger a rollout');
 for (const name of ['DEV_B2C_URL', 'DEV_B2B_URL']) {
   assert.equal(configValue(baseline, name), '', 'Canonical DEV links must have no public defaults');
 }
@@ -187,6 +194,10 @@ if helm template invalid "$chart" "${values[@]}" --set-string mcp.token=example 
   echo 'An inline MCP token unexpectedly passed chart validation.' >&2
   exit 1
 fi
+if helm template invalid "$chart" "${values[@]}" --set-string releaseCalendarId=example@gmail.com >/dev/null 2>&1; then
+  echo 'A non-group release calendar ID unexpectedly passed chart validation.' >&2
+  exit 1
+fi
 
 # Invalid ingress settings must fail before reaching Kubernetes or the application.
 expect_invalid_ingress() {
@@ -222,4 +233,4 @@ for key in b2c b2b; do
     expect_invalid_dev_urls --set-file "devUrls.${key}=$temp_dir/invalid-dev-url.txt"
   done
 done
-echo 'Chart lint, namespace read permissions/token projection, routing, TLS, host allowlist, canonical DEV links, MCP Secret reference and required configuration checks passed.'
+echo 'Chart lint, namespace read permissions/token projection, routing, TLS, host allowlist, canonical DEV links, release calendar ID, MCP Secret reference and required configuration checks passed.'
