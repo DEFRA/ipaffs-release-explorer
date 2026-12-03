@@ -22,7 +22,9 @@ const createQaRun = (overrides = {}) => createRun({
   id: 701, definition: { id: config.pipelines.qa, name: 'QA' }, sourceBranch: 'refs/heads/main', ...overrides,
 });
 
-function fixture(initialRuns = [createRun()], { versions = {}, linkedQa, timelines = {}, logs = {}, qaEvidence = {}, retentionPolicy, now, devUrls = null, namespaceClient } = {}) {
+function fixture(initialRuns = [createRun()], {
+  versions = {}, linkedQa, timelines = {}, logs = {}, qaEvidence = {}, retentionPolicy, now, devUrls = null, namespaceClient, calendar,
+} = {}) {
   let runs = initialRuns;
   let policy = retentionPolicy;
   const failures = new Map();
@@ -78,7 +80,8 @@ function fixture(initialRuns = [createRun()], { versions = {}, linkedQa, timelin
   });
   return {
     service: createDashboardService({ ...config, qaPipelines: {}, scanPipeline: null, secretExpiryPipeline: null, devUrls,
-      kubernetes: { namespaceChecksEnabled: Boolean(namespaceClient) } }, client, { ...(now ? { now } : {}), ...(namespaceClient ? { namespaceClient } : {}) }), calls,
+      releaseCalendarId: calendar?.id, kubernetes: { namespaceChecksEnabled: Boolean(namespaceClient) } },
+    client, { now, namespaceClient, fetchCalendar: calendar?.fetch }), calls,
     setRuns(next) { runs = next; },
     setRetentionPolicy(next) { policy = next; },
     setFailure(path, status = 500) { if (path) failures.set(path, status); else failures.clear(); },
@@ -90,6 +93,34 @@ function assertOnlyApiRequests(calls) {
   assert.ok(calls.every(url => url.pathname.includes('/_apis/')));
   assert.equal(calls.some(url => url.pathname.includes('/_build/')), false);
 }
+
+test('dashboard snapshots include calendar plans and still load when the feed fails', async () => {
+  const feed = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:example-pre',
+    'DTSTART;VALUE=DATE:20350321', 'SUMMARY:4.2 - Release -> PRE', 'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+  let calendarCalls = 0;
+  let unavailable = false;
+  const { service } = fixture(undefined, {
+    now: () => Date.parse(changedAt),
+    calendar: { id: 'example@group.calendar.google.com', async fetch() {
+      calendarCalls++;
+      return unavailable ? new Response(null, { status: 503 }) : new Response(feed);
+    } },
+  });
+  const pre = snapshot => snapshot.releases[0].progress.find(step => step.environment === 'PRE');
+  const initial = await service.get();
+  assert.deepEqual(pre(initial).plannedDeployment, { date: '2035-03-21', startsAt: null, scope: 'series', version: '4.2' });
+  assert.equal(pre(initial).status, 'not-recorded');
+  assert.equal(pre(await service.get()).plannedDeployment.date, '2035-03-21');
+  assert.equal(calendarCalls, 1);
+
+  unavailable = true;
+  const refreshed = await service.get({ refresh: true });
+  assert.equal(refreshed.releases[0].version, '4.2.0');
+  assert.equal(pre(refreshed).plannedDeployment, undefined);
+  assert.equal(calendarCalls, 2);
+});
 
 test('namespace checks refresh independently of recorded deployment success and use the dashboard cache', async () => {
   const run = createRun({ definition: { id: config.pipelines.dev, name: 'Deploy DEV' } });

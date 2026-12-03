@@ -58,6 +58,34 @@ test('local server rejects write methods and cross-site reads; live errors never
   assert.deepEqual(await health.json(), { status: 'ok', readOnly: true });
   assert.equal(health.headers.get('cache-control'), 'no-store');
   assert.ok(health.headers.get('content-security-policy').includes("connect-src 'self'"));
+  assert.equal((await fetch(`${base}/calendar`)).status, 404);
+  assert.doesNotMatch(await (await fetch(base)).text(), /href="\/calendar"/);
+});
+
+test('the configured calendar is a standalone read-only page with a scoped Google frame policy', async t => {
+  const config = { port: 0, releaseCalendarUrl: 'https://calendar.google.com/calendar/embed?src=release-plans%40group.calendar.google.com&ctz=Europe%2FLondon' };
+  const server = createAppServer(config, {
+    get() { assert.fail('Calendar and dashboard shell must not read ADO'); },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  config.port = server.address().port;
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const base = `http://127.0.0.1:${config.port}`;
+  const dashboard = await sendRequest(base);
+  assert.match(dashboard.body, /href="\/calendar"[^>]*>Release calendar<\/a>/);
+  assert.doesNotMatch(dashboard.body, /calendar\.google\.com/);
+  assert.doesNotMatch(dashboard.headers['content-security-policy'], /\bframe-src\b/);
+
+  const headers = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+  const page = await sendRequest(`${base}/calendar`, { headers });
+  assert.equal(page.status, 200);
+  assert.match(page.headers['content-security-policy'], /frame-src https:\/\/calendar\.google\.com$/);
+  assert.match(page.headers['content-security-policy'], /frame-ancestors 'none'/);
+  const links = page.body.match(/https:\/\/calendar\.google\.com\/calendar\/embed[^"]+/g);
+  assert.deepEqual(links, Array(2).fill(config.releaseCalendarUrl.replaceAll('&', '&amp;')));
+  assert.equal((await sendRequest(`${base}/calendar`, { headers: { ...headers, 'Sec-Fetch-Dest': 'iframe' } })).status, 403);
+  assert.equal((await sendRequest(`${base}/calendar`, { method: 'POST' })).status, 405);
 });
 
 test('cluster server allows configured hosts and probe headers without trusting forwarded hosts', async t => {

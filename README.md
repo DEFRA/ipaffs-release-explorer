@@ -33,6 +33,25 @@ The page initially reads live ADO data. A connection problem stays an error;
 sample data is available only through the explicit **Explore sample data** action.
 No live log files or credentials are saved in the application directory.
 
+## Release calendar
+
+Set `RELEASE_CALENDAR_ID` to the group calendar ID from the `src` parameter of
+a Google Calendar embed link. **Release calendar** then opens a calendar in UK
+local time, with an option to open it directly in Google Calendar. Google applies
+the calendar's existing sharing settings. For DEV, set the variable in
+[`ReleaseExplorerDEV`](deploy/README.md#release-calendar).
+
+For a calendar with a public iCalendar feed, Release Explorer shows planned
+PRE and PRD dates on the latest pending patch in each release series. Use
+titles such as `4.2 - Release -> PRE` for a series plan or
+`4.2.1 - Release -> PRD` for a plan for the specific latest patch.
+
+When a newer patch catches up to an older patch's recorded deployment
+progress, Release Explorer labels the older patch's remaining pending
+promotions as superseded. Calendar plans and supersession appear alongside
+the recorded Azure DevOps deployment status. The MCP `list_releases` tool
+returns both signals.
+
 ## Read-only MCP
 
 Release Explorer serves MCP over Streamable HTTP at `/mcp` by default. Select

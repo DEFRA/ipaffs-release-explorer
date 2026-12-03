@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Release calendar · IPAFFS Release Explorer</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">I</span><span>IPAFFS <span class="brand-section">/ Release Explorer</span></span></div>
+  </header>
+  <main id="main" class="workspace">
+    <a href="/" class="button text">← Back to Release Explorer</a>
+    <div class="page-heading calendar-heading">
+      <div><h1>Release calendar</h1><p class="subtitle">Times are shown in UK local time.</p></div>
+      <a href="__RELEASE_CALENDAR_URL__" class="button secondary" target="_blank" rel="noopener noreferrer">Open in Google Calendar</a>
+    </div>
+    <div class="surface calendar-surface">
+      <iframe class="release-calendar" title="IPAFFS release calendar" src="__RELEASE_CALENDAR_URL__" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </main>
+</body>
+</html>

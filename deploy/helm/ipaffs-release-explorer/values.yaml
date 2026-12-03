@@ -21,6 +21,9 @@ mcp:
   # Optional bearer authentication. Name an existing Secret in this namespace with a token key.
   existingSecret: ""
 
+# Optional Google Calendar group ID for the release calendar page.
+releaseCalendarId: ""
+
 ado:
   # Required at deployment time; no organisation or pipeline identifiers are public defaults.
   organization: ""

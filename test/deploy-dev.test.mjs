@@ -161,6 +161,30 @@ test('DEV passes only the optional MCP Secret name to Helm', async t => {
   assert.doesNotMatch(pipeline, /RELEASE_EXPLORER_MCP_TOKEN/);
 });
 
+test('DEV passes the optional validated release calendar ID to Helm', async t => {
+  const run = await fixture(t);
+  const configuredId = 'example.release+calendar@group.calendar.google.com';
+  for (const [overrides, expected] of [
+    [{}, ''],
+    [{ RELEASE_CALENDAR_ID: '' }, ''],
+    [{ RELEASE_CALENDAR_ID: '$(RELEASE_CALENDAR_ID)' }, ''],
+    [{ RELEASE_CALENDAR_ID: configuredId }, configuredId],
+  ]) {
+    const result = await run(overrides);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.values.releaseCalendarId, expected);
+  }
+  for (const value of ['https://calendar.google.com/calendar/embed', 'example@gmail.com', '$(anotherVariable)',
+    `${configuredId}\n`, `${'a'.repeat(201)}@group.calendar.google.com`]) {
+    const result = await run({ RELEASE_CALENDAR_ID: value });
+    assert.notEqual(result.code, 0);
+    assert.match(result.stderr, /RELEASE_CALENDAR_ID must be a Google Calendar group ID/);
+    assert.deepEqual(result.calls, [], 'Invalid configuration must fail before accessing Azure or Helm');
+  }
+  const pipeline = await readFile(join(directory, 'pipeline.yaml'), 'utf8');
+  assert.ok(pipeline.includes('RELEASE_CALENDAR_ID: $(RELEASE_CALENDAR_ID)'));
+});
+
 test('smoke check still rejects HTTP errors, invalid dashboard mode, ADO errors and missing core history', async t => {
   const run = await fixture(t);
   const cases = [

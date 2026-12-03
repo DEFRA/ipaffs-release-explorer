@@ -45,6 +45,7 @@ public repository. Populate it from your existing DEV configuration:
 | `ADO_SECRET_EXPIRY_PIPELINE_ID` | Optional secret and certificate report pipeline ID; otherwise discovers `Report OAuth Secret Expiry` by exact name across folders |
 | `DEV_B2C_URL` | Optional canonical DEV public-facing frontend HTTPS URL; set together with `DEV_B2B_URL` |
 | `DEV_B2B_URL` | Optional canonical DEV internal frontend HTTPS URL; set together with `DEV_B2C_URL` |
+| `RELEASE_CALENDAR_ID` | Optional Google Calendar group ID for the release calendar page |
 
 Identity IDs are outputs of the deployment job. Do not add them to the variable
 group; the pipeline obtains them from Azure on every deployment.
@@ -64,6 +65,23 @@ continue to use their recorded URLs. Leave both unset to use recorded URLs for
 all namespaces; partial or invalid URL configuration is rejected. URLs must use
 HTTPS without credentials, query strings or fragments. Keep real URLs out of
 the public chart, fixtures and repository.
+
+### Release calendar
+
+To show the shared calendar at `/calendar`, set `RELEASE_CALENDAR_ID` in
+`ReleaseExplorerDEV` to the exact Google Calendar group ID, such as
+`example-releases@group.calendar.google.com`. Direct Helm deployments can set
+`releaseCalendarId`. Keep the actual ID in the environment configuration. The
+calendar is optional and has no default ID.
+
+The page embeds Google Calendar in the `Europe/London` timezone and provides a
+direct link to open it in Google Calendar. Access follows the existing Google
+sharing settings. Viewers may need to sign in with an account that can see the
+calendar.
+
+Planned PRE and PRD dates use the calendar's public iCalendar feed. Allow the
+app to reach `calendar.google.com` over HTTPS to load plans. Azure DevOps
+evidence remains available when the feed cannot be read.
 
 ### Read-only MCP
 
