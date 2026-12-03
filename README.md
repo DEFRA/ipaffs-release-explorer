@@ -35,7 +35,8 @@ No live log files or credentials are saved in the application directory.
 
 ## Read-only MCP
 
-Release Explorer serves MCP over Streamable HTTP at `/mcp` by default. Point a
+Release Explorer serves MCP over Streamable HTTP at `/mcp` by default. Select
+**MCP setup** beside **Refresh** to copy the URL for the current instance. Point a
 native MCP client at `http://127.0.0.1:4317/mcp` locally or at `/mcp` on the
 existing internal DEV HTTPS ingress. The endpoint uses the same network boundary
 and allowed hosts as the dashboard, accepts POST and rejects browser-origin requests.

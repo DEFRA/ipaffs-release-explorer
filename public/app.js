@@ -1147,10 +1147,44 @@ function showDetail(eyebrow, title) {
   state.namespaceDetail = null;
   state.detailRequest++;
   $('detail-eyebrow').textContent = eyebrow;
+  $('detail-eyebrow').hidden = !eyebrow;
   $('detail-title').textContent = title;
   $('detail-content').replaceChildren();
   if (!$('detail-dialog').open) $('detail-dialog').showModal();
   return $('detail-content');
+}
+
+function openMcpSetup() {
+  const content = showDetail('', 'Connect via MCP');
+  const url = node('input', 'mono');
+  url.id = 'mcp-url';
+  url.readOnly = true;
+  url.value = new URL('/mcp', location.origin).href;
+  const label = node('label', '', 'MCP server URL');
+  label.htmlFor = url.id;
+
+  const copy = node('button', 'button secondary', 'Copy URL');
+  copy.type = 'button';
+  const status = node('p', 'mcp-copy-status muted');
+  status.setAttribute('role', 'status');
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(url.value);
+      status.textContent = 'URL copied.';
+    } catch {
+      url.focus();
+      url.select();
+      status.textContent = 'URL selected. Copy it manually.';
+    }
+  });
+
+  content.append(
+    node('p', 'detail-summary', 'Add this URL as a Streamable HTTP server in your MCP client. The read-only tools show release history and environment status.'),
+    label,
+    append(node('div', 'mcp-url-row'), url, copy),
+    status,
+    node('p', 'drawer-note mcp-connection-note', 'Connect from a network that can reach this Release Explorer instance. If a bearer token is required, configure it in your MCP client.'),
+  );
 }
 
 function detailFields(fields) {
@@ -1348,6 +1382,7 @@ async function loadStages(runId, container, includeQaLinks = true) {
 }
 
 $('refresh').addEventListener('click', () => loadDashboard(state.data?.mode || 'live', true));
+$('mcp-setup').addEventListener('click', openMcpSetup);
 $('retry').addEventListener('click', () => loadDashboard('live', true));
 $('sample').addEventListener('click', () => loadDashboard('sample'));
 document.addEventListener('visibilitychange', scheduleAutoRefresh);
