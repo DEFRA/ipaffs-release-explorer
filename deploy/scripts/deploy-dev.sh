@@ -57,6 +57,16 @@ if [[ ${#INGRESS_HOST} -gt 253 || "$INGRESS_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0
   echo 'INGRESS_HOST must be a lowercase DNS hostname without a scheme, port or path.' >&2
   exit 1
 fi
+MCP_EXISTING_SECRET=${MCP_EXISTING_SECRET:-}
+# shellcheck disable=SC2016
+if [[ "$MCP_EXISTING_SECRET" == '$(MCP_EXISTING_SECRET)' ]]; then
+  MCP_EXISTING_SECRET=''
+fi
+secret_name_pattern='^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$'
+if [[ -n "$MCP_EXISTING_SECRET" && ( ${#MCP_EXISTING_SECRET} -gt 253 || ! "$MCP_EXISTING_SECRET" =~ $secret_name_pattern ) ]]; then
+  echo 'MCP_EXISTING_SECRET must name an existing Kubernetes Secret in the release namespace.' >&2
+  exit 1
+fi
 # Validate the optional DEV health-check override before changing any resources.
 # shellcheck source=deploy/scripts/check-ingress.sh
 source "$(dirname "${BASH_SOURCE[0]}")/check-ingress.sh"
@@ -140,7 +150,7 @@ charts=("$ARTIFACT_DIR"/ipaffs-release-explorer-*.tgz)
 jq -n --arg repository "$repository" --arg digest "$digest" \
   --arg clientId "$IDENTITY_CLIENT_ID" --arg tenantId "$IDENTITY_TENANT_ID" \
   --arg organization "$ADO_ORGANIZATION" --arg project "$ADO_PROJECT" \
-  --arg ingressHost "$INGRESS_HOST" \
+  --arg ingressHost "$INGRESS_HOST" --arg mcpExistingSecret "$MCP_EXISTING_SECRET" \
   --arg devB2cUrl "$DEV_B2C_URL" --arg devB2bUrl "$DEV_B2B_URL" \
   --argjson dev "$ADO_DEV_PIPELINE_ID" --argjson createRelease "$ADO_CREATE_RELEASE_PIPELINE_ID" \
   --argjson release "$ADO_RELEASE_PIPELINE_ID" --argjson qa "$ADO_QA_PIPELINE_ID" \
@@ -149,6 +159,7 @@ jq -n --arg repository "$repository" --arg digest "$digest" \
   --argjson secretExpiry "${ADO_SECRET_EXPIRY_PIPELINE_ID:-null}" \
   '{image:{repository:$repository,digest:$digest}, workloadIdentity:{clientId:$clientId,tenantId:$tenantId},
     ingress:{host:$ingressHost},
+    mcp:{existingSecret:$mcpExistingSecret},
     devUrls:{b2c:$devB2cUrl,b2b:$devB2bUrl},
     ado:{organization:$organization,project:$project,pipelines:{dev:$dev,createRelease:$createRelease,release:$release,qa:$qa,qaDev:$qaDev,qaTst:$qaTst,scan:$scan,secretExpiry:$secretExpiry}}}' \
   > "$DEPLOY_TEMP_DIR/runtime-values.json"

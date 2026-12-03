@@ -49,6 +49,9 @@ helm lint "$chart" --strict "${values[@]}" "${ingress_values[@]}"
 helm template chart-validation "$chart" --namespace validation \
   "${values[@]}" "${ingress_values[@]}" > "$temp_dir/ingress.yaml"
 helm template chart-validation "$chart" --namespace validation \
+  "${values[@]}" "${ingress_values[@]}" --set-string mcp.existingSecret=explorer-mcp.dev \
+  > "$temp_dir/mcp-bearer.yaml"
+helm template chart-validation "$chart" --namespace validation \
   "${values[@]}" "${ingress_values[@]}" --set-string ingress.tlsSecretName=explorer-tls \
   > "$temp_dir/ingress-secret.yaml"
 helm template chart-validation "$chart" --namespace validation \
@@ -71,6 +74,14 @@ const configValue = (yaml, name) => JSON.parse(resource(yaml, 'ConfigMap').match
 const configChecksum = yaml => resource(yaml, 'Deployment').match(/^        checksum\/config: (.+)$/m)[1];
 
 const baseline = read('rendered.yaml');
+assert(!baseline.includes('RELEASE_EXPLORER_MCP_TOKEN'), 'MCP must not require a token by default');
+const mcpBearer = read('mcp-bearer.yaml');
+assert.match(resource(mcpBearer, 'Deployment'),
+  /- name: RELEASE_EXPLORER_MCP_TOKEN\n\s+valueFrom:\n\s+secretKeyRef:\n\s+name: "explorer-mcp\.dev"\n\s+key: token\n/);
+assert.equal(resource(mcpBearer, 'Secret'), undefined, 'The MCP token must come from an existing Secret');
+for (const kind of ['ConfigMap', 'Ingress', 'Service']) {
+  assert.equal(resource(mcpBearer, kind), resource(read('ingress.yaml'), kind), `MCP bearer authentication must not change ${kind}`);
+}
 for (const name of ['rendered.yaml', 'namespace-reader.yaml']) {
   const yaml = read(name);
   const role = resource(yaml, 'ClusterRole');
@@ -168,6 +179,14 @@ if helm template invalid "$chart" "${values[@]}" --set-string kubernetes.namespa
   echo 'A non-boolean namespace-check setting unexpectedly passed chart validation.' >&2
   exit 1
 fi
+if helm template invalid "$chart" "${values[@]}" --set-string mcp.existingSecret=Invalid_Secret >/dev/null 2>&1; then
+  echo 'An invalid MCP Secret name unexpectedly passed chart validation.' >&2
+  exit 1
+fi
+if helm template invalid "$chart" "${values[@]}" --set-string mcp.token=example >/dev/null 2>&1; then
+  echo 'An inline MCP token unexpectedly passed chart validation.' >&2
+  exit 1
+fi
 
 # Invalid ingress settings must fail before reaching Kubernetes or the application.
 expect_invalid_ingress() {
@@ -203,4 +222,4 @@ for key in b2c b2b; do
     expect_invalid_dev_urls --set-file "devUrls.${key}=$temp_dir/invalid-dev-url.txt"
   done
 done
-echo 'Chart lint, namespace read permissions/token projection, routing, TLS, host allowlist, canonical DEV links and required configuration checks passed.'
+echo 'Chart lint, namespace read permissions/token projection, routing, TLS, host allowlist, canonical DEV links, MCP Secret reference and required configuration checks passed.'

@@ -61,6 +61,15 @@ test('ADO destination and pipeline identifiers must be explicitly configured', (
   }
 });
 
+test('MCP bearer authentication is optional and validates configured tokens', () => {
+  assert.equal(loadConfig(environment).mcpToken, undefined);
+  const token = 'aB0_-'.repeat(8);
+  assert.equal(loadConfig({ ...environment, RELEASE_EXPLORER_MCP_TOKEN: token }).mcpToken, token);
+  for (const value of ['', 'a'.repeat(31), 'a'.repeat(129), `${token}\n`, `${token}=`]) {
+    assert.throws(() => loadConfig({ ...environment, RELEASE_EXPLORER_MCP_TOKEN: value }), /RELEASE_EXPLORER_MCP_TOKEN/);
+  }
+});
+
 test('canonical DEV URLs are optional and preserve explicitly configured entry paths', () => {
   assert.equal(loadConfig(environment).devUrls, null);
   assert.equal(loadConfig({ ...environment, DEV_B2C_URL: '', DEV_B2B_URL: '' }).devUrls, null);

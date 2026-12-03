@@ -46,6 +46,10 @@ export function loadConfig(env = process.env) {
   }
   const namespaceChecks = env.K8S_NAMESPACE_CHECK_ENABLED || 'false';
   if (!['true', 'false'].includes(namespaceChecks)) throw new Error('K8S_NAMESPACE_CHECK_ENABLED must be true or false.');
+  const mcpToken = env.RELEASE_EXPLORER_MCP_TOKEN;
+  if (mcpToken !== undefined && !/^[A-Za-z0-9_-]{32,128}$/.test(mcpToken)) {
+    throw new Error('RELEASE_EXPLORER_MCP_TOKEN must be 32 to 128 base64url characters when configured.');
+  }
   return {
     organization,
     project,
@@ -77,5 +81,6 @@ export function loadConfig(env = process.env) {
     host,
     port,
     allowedHosts: [...new Set(allowedHosts)],
+    mcpToken,
   };
 }

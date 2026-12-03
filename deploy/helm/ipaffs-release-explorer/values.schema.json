@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
-  "required": ["replicaCount", "image", "serviceAccount", "workloadIdentity", "kubernetes", "ado", "devUrls", "allowedHosts", "ingress", "resources"],
+  "required": ["replicaCount", "image", "serviceAccount", "workloadIdentity", "kubernetes", "mcp", "ado", "devUrls", "allowedHosts", "ingress", "resources"],
   "properties": {
     "replicaCount": {"type": "integer", "minimum": 1, "maximum": 3},
     "image": {
@@ -34,6 +34,14 @@
       "required": ["namespaceChecksEnabled"],
       "properties": {
         "namespaceChecksEnabled": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "mcp": {
+      "type": "object",
+      "required": ["existingSecret"],
+      "properties": {
+        "existingSecret": {"type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"}
       },
       "additionalProperties": false
     },

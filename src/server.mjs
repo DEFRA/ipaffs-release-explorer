@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { loadConfig } from './config.mjs';
 import { AdoClient, AdoError } from './ado-client.mjs';
 import { createDashboardService } from './dashboard.mjs';
+import { createMcpEndpoint } from './mcp.mjs';
 import { sampleDashboard } from './sample.mjs';
 
 const publicDirectory = fileURLToPath(new URL('../public/', import.meta.url));
@@ -17,6 +18,7 @@ const files = new Map([
 ]);
 
 export function createAppServer(config, service) {
+  const mcp = createMcpEndpoint(service, config.mcpToken);
   const server = http.createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -29,12 +31,15 @@ export function createAppServer(config, service) {
     const host = (request.headers.host || '').toLowerCase();
     const allowedHosts = config.allowedHosts || [`localhost:${config.port}`, `127.0.0.1:${config.port}`];
     if (!allowedHosts.includes(host)) return json(403, { error: { code: 'host_not_allowed', message: 'Open this application through its configured address.' } });
-    if (request.method !== 'GET') {
-      response.setHeader('Allow', 'GET');
-      return json(405, { error: { code: 'read_only', message: 'This application accepts read-only GET requests only.' } });
-    }
     try {
       const url = new URL(request.url, `http://${host}`);
+      if (url.pathname === '/mcp') {
+        return await mcp(request, response);
+      }
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        return json(405, { error: { code: 'read_only', message: 'This application accepts read-only GET requests only.' } });
+      }
       // A link from another site can open the dashboard shell. Keep cross-site
       // API reads and embedded requests blocked, even when their method is GET.
       const pageNavigation = url.pathname === '/' &&
@@ -65,6 +70,7 @@ export function createAppServer(config, service) {
       }
       return json(404, { error: { code: 'not_found', message: 'Page not found.' } });
     } catch (error) {
+      if (response.headersSent) return response.destroy();
       const safe = error instanceof AdoError ? error : new AdoError('request_failed', 'The history request could not be completed. Try refreshing.');
       return json(safe.status, { error: { code: safe.code, message: safe.message }, mode: 'live' });
     }
