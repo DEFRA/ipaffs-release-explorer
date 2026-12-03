@@ -42,6 +42,12 @@
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 
+.mcp-url-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.mcp-url-row input{min-width:0}
+.mcp-copy-status{margin-top:8px;font-size:.8125rem}
+.mcp-connection-note{margin-top:16px}
+@media(max-width:420px){.mcp-url-row{grid-template-columns:minmax(0,1fr);justify-items:start}}
+
 .infrastructure-latest{grid-template-columns:repeat(3,minmax(0,1fr))}
 .infrastructure-latest>li::after,.infrastructure-progress>li:first-child::after{display:none}
 .infrastructure-release{padding-top:20px}
