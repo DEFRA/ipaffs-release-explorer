@@ -138,6 +138,29 @@ test('configured optional IDs accept bounds and reject malformed values before e
   }
 });
 
+test('DEV passes only the optional MCP Secret name to Helm', async t => {
+  const run = await fixture(t);
+  for (const [overrides, existingSecret] of [
+    [{}, ''],
+    [{ MCP_EXISTING_SECRET: '' }, ''],
+    [{ MCP_EXISTING_SECRET: '$(MCP_EXISTING_SECRET)' }, ''],
+    [{ MCP_EXISTING_SECRET: 'explorer-mcp.dev' }, 'explorer-mcp.dev'],
+  ]) {
+    const result = await run(overrides);
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.values.mcp, { existingSecret });
+  }
+  for (const value of ['Invalid_Secret', 'explorer..dev', '$(anotherMacro)', 'a'.repeat(64)]) {
+    const result = await run({ MCP_EXISTING_SECRET: value });
+    assert.notEqual(result.code, 0);
+    assert.match(result.stderr, /MCP_EXISTING_SECRET must name an existing Kubernetes Secret/);
+    assert.deepEqual(result.calls, []);
+  }
+  const pipeline = await readFile(join(directory, 'pipeline.yaml'), 'utf8');
+  assert.ok(pipeline.includes('MCP_EXISTING_SECRET: $(MCP_EXISTING_SECRET)'));
+  assert.doesNotMatch(pipeline, /RELEASE_EXPLORER_MCP_TOKEN/);
+});
+
 test('smoke check still rejects HTTP errors, invalid dashboard mode, ADO errors and missing core history', async t => {
   const run = await fixture(t);
   const cases = [

@@ -12,13 +12,14 @@ remain its read-only data sources. See [DEV deployment](deploy/README.md) for se
 ## Try it locally
 
 Requirements: Node 24+ and the Azure CLI, signed into an account with read access
-to your ADO project. The app has no package dependencies to install.
+to your ADO project.
 
 Copy `.env.example` to `.env` and replace the example organisation, project and
 four pipeline IDs with your values. The example IDs are synthetic. Actual
 environment configuration stays outside this public repository.
 
 ```sh
+npm ci
 az login
 npm start
 ```
@@ -31,6 +32,31 @@ approve, tag, configuration-write or other mutation routes.
 The page initially reads live ADO data. A connection problem stays an error;
 sample data is available only through the explicit **Explore sample data** action.
 No live log files or credentials are saved in the application directory.
+
+## Read-only MCP
+
+Release Explorer can serve MCP over Streamable HTTP at `/mcp`. Set
+`RELEASE_EXPLORER_MCP_TOKEN` in the server environment to enable the endpoint.
+Generate an independent random token, for example with
+`node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+With the variable unset, `/mcp` returns 404.
+
+Point a native MCP client at `http://127.0.0.1:4317/mcp` locally and configure
+it to send `Authorization: Bearer <token>` on each request.
+For DEV, use the existing internal HTTPS ingress and configure the
+[Kubernetes Secret reference](deploy/README.md#read-only-mcp). The endpoint
+requires POST and rejects browser-origin requests.
+
+- `get_environment_status` shows the last successful application deployment,
+  the latest attempt, latest environment QA and last recorded infrastructure
+  success. Pass `environment` to select DEV, TST, PRE or PRD.
+- `list_releases` shows application release candidates by default. Set
+  `kind` to `previous` for releases with a recorded successful PRD deployment.
+  Optional `version`, `limit` and `offset` parameters filter or page the results.
+
+Both tools share the dashboard cache and return the scan time and deployment
+history coverage. The data describes recorded pipeline evidence. Runtime
+health and revision-verified environment QA are outside this evidence.
 
 ## Data loading and refresh
 
@@ -413,13 +439,13 @@ described in the
 ## Tests
 
 ```sh
+npm ci
 npm test
 ```
 
 The full suite also needs Bash and jq for the identity provisioning checks, which
 use a stub Azure CLI and make no cloud calls. Tests cover interpretation of pipeline evidence, false-success cases, read-only
-HTTP behaviour, host validation, workload token exchange/rotation, credential redaction and pagination. The
-application uses Node's standard library for both the server and tests.
+HTTP and MCP behaviour, host validation, workload token exchange/rotation, credential redaction and pagination.
 
 ## API references
 

@@ -17,6 +17,10 @@ kubernetes:
   # Read only the current existence of namespace names reconstructed from ADO.
   namespaceChecksEnabled: true
 
+mcp:
+  # Name of an existing Secret in the release namespace with a token key.
+  existingSecret: ""
+
 ado:
   # Required at deployment time; no organisation or pipeline identifiers are public defaults.
   organization: ""

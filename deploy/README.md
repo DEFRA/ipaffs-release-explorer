@@ -4,7 +4,7 @@ The repository contains one application and its complete delivery configuration:
 
 | File | Purpose |
 | --- | --- |
-| `Dockerfile` | Node 24 runtime, no package dependencies or embedded credentials |
+| `Dockerfile` | Node 24 runtime without embedded credentials |
 | `pipeline.yaml` | Test, build, push to ACR, deploy to DEV |
 | `deploy/helm/ipaffs-release-explorer` | Self-contained Helm chart |
 | `deployment/dev/values.yaml` | DEV app configuration and resource sizes |
@@ -32,6 +32,7 @@ public repository. Populate it from your existing DEV configuration:
 | `acrName` | Existing DEV ACR name |
 | `ingressHost` | Full internal DNS hostname covered by the NGINX controller's certificate |
 | `ingressSkipTlsVerify` | Optional: exact `true` skips certificate verification only for the DEV ingress health check; omitted or `false` verifies certificates |
+| `MCP_EXISTING_SECRET` | Optional name of the existing Kubernetes Secret that enables `/mcp` |
 | `ADO_ORGANIZATION` | `https://dev.azure.com/<your-organisation>` |
 | `ADO_PROJECT` | Project containing IPAFFS pipeline history |
 | `ADO_DEV_PIPELINE_ID` | DEV deployment pipeline ID |
@@ -63,6 +64,26 @@ continue to use their recorded URLs. Leave both unset to use recorded URLs for
 all namespaces; partial or invalid URL configuration is rejected. URLs must use
 HTTPS without credentials, query strings or fragments. Keep real URLs out of
 the public chart, fixtures and repository.
+
+### Read-only MCP
+
+To enable `/mcp`, provision a Secret in the Release Explorer namespace with a
+`token` key. Use a dedicated random token of 32 to 128 base64url characters
+(`A-Z`, `a-z`, `0-9`, `-`, `_`) and distribute it to authorised clients through
+the existing secret-management process. Set `MCP_EXISTING_SECRET` to the
+Secret's name in `ReleaseExplorerDEV`, then run the pipeline on `main`.
+Direct Helm deployments can set `mcp.existingSecret` to the same name. Kubernetes
+supplies the token to the container through `secretKeyRef`. Missing Secrets or
+missing `token` keys prevent the configured pod from starting. An omitted or
+empty `MCP_EXISTING_SECRET` disables the endpoint on the next rollout.
+
+Use `https://<ingressHost>/mcp` from a client with access to the DEV network and
+supply the token as an `Authorization: Bearer` header. Leave the token value in
+the Secret and approved client credential storage. If rotating the token in
+place, restart the Deployment so its pods pick up the new value. To rotate
+through a new Secret, update `MCP_EXISTING_SECRET` and rerun the pipeline.
+
+### Deployment environment
 
 The pipeline uses ADO deployment environment `DEV` and image repository
 `ipaffs/ipaffs-release-explorer`. Actual ADO settings are injected during deployment
@@ -326,6 +347,7 @@ Open <http://127.0.0.1:4317>. Stop the local Node app first if it already uses t
 ## Local checks
 
 ```sh
+npm ci
 npm test
 bash deploy/scripts/validate-chart.sh
 az bicep build --file infrastructure/workload-identity.bicep --outfile /tmp/release-explorer-identity.json

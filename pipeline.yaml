@@ -43,6 +43,8 @@ stages:
             displayName: Use Node.js 24
             inputs:
               versionSpec: 24.x
+          - script: npm ci --ignore-scripts
+            displayName: Install application dependencies
           - script: npm test
             displayName: Test application
           - task: HelmInstaller@1
@@ -161,6 +163,7 @@ stages:
                         DEV_B2B_URL: $(DEV_B2B_URL)
                         INGRESS_HOST: $(ingressHost)
                         INGRESS_SKIP_TLS_VERIFY: $(ingressSkipTlsVerify)
+                        MCP_EXISTING_SECRET: $(MCP_EXISTING_SECRET)
                         ARTIFACT_DIR: $(Pipeline.Workspace)/release-explorer
                         DEPLOY_TEMP_DIR: $(Agent.TempDirectory)/release-explorer-$(Build.BuildId)
                       inputs:

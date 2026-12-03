@@ -45,6 +45,14 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "explorer.name" . }}
+          {{- with .Values.mcp.existingSecret }}
+          env:
+            - name: RELEASE_EXPLORER_MCP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: token
+          {{- end }}
           {{- if .Values.kubernetes.namespaceChecksEnabled }}
           volumeMounts:
             - name: kubernetes-api
