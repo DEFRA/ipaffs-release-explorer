@@ -83,7 +83,7 @@ test('the configured calendar is a standalone read-only page with a scoped Googl
   assert.match(page.headers['content-security-policy'], /frame-src https:\/\/calendar\.google\.com$/);
   assert.match(page.headers['content-security-policy'], /frame-ancestors 'none'/);
   const links = page.body.match(/https:\/\/calendar\.google\.com\/calendar\/embed[^"]+/g);
-  assert.deepEqual(links, Array(2).fill(config.releaseCalendarUrl.replace('&', '&amp;')));
+  assert.deepEqual(links, Array(2).fill(config.releaseCalendarUrl.replaceAll('&', '&amp;')));
   assert.equal((await sendRequest(`${base}/calendar`, { headers: { ...headers, 'Sec-Fetch-Dest': 'iframe' } })).status, 403);
   assert.equal((await sendRequest(`${base}/calendar`, { method: 'POST' })).status, 405);
 });
