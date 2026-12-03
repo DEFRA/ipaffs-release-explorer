@@ -18,7 +18,7 @@ kubernetes:
   namespaceChecksEnabled: true
 
 mcp:
-  # Name of an existing Secret in the release namespace with a token key.
+  # Optional bearer authentication. Name an existing Secret in this namespace with a token key.
   existingSecret: ""
 
 ado:

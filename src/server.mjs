@@ -18,7 +18,7 @@ const files = new Map([
 ]);
 
 export function createAppServer(config, service) {
-  const mcp = config.mcpToken && createMcpEndpoint(config.mcpToken, service);
+  const mcp = createMcpEndpoint(service, config.mcpToken);
   const server = http.createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -34,7 +34,7 @@ export function createAppServer(config, service) {
     try {
       const url = new URL(request.url, `http://${host}`);
       if (url.pathname === '/mcp') {
-        return mcp ? await mcp(request, response) : json(404, { error: { code: 'not_found', message: 'Page not found.' } });
+        return await mcp(request, response);
       }
       if (request.method !== 'GET') {
         response.setHeader('Allow', 'GET');

@@ -44,7 +44,7 @@ function rpc(base, method, params = {}, { protocol = modern, id = 1, headers = {
   const body = { jsonrpc: '2.0', method, params };
   if (id !== null) body.id = id;
   return send(base, {
-    headers: { ...authorization, Accept: 'application/json, text/event-stream', ...protocolHeaders, ...headers },
+    headers: { Accept: 'application/json, text/event-stream', ...protocolHeaders, ...headers },
     body,
   });
 }
@@ -58,8 +58,8 @@ function message(response) {
   return JSON.parse(response.body);
 }
 
-async function start(t, service, mcpToken = token) {
-  const config = { port: 0, mcpToken };
+async function start(t, service, options = {}) {
+  const config = { port: 0, ...options };
   const server = createAppServer(config, service);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -71,13 +71,32 @@ async function start(t, service, mcpToken = token) {
   return `http://127.0.0.1:${config.port}`;
 }
 
-test('the MCP route is opt-in and rejects unauthenticated, browser and unapproved host requests', async t => {
+test('the default MCP route rejects browser requests, unapproved hosts and unsupported methods', async t => {
   const service = { get() { assert.fail('blocked requests cannot fetch release data'); } };
-  const disabled = await start(t, service, '');
-  assert.equal((await send(disabled)).status, 404);
-  assert.equal((await send(disabled, { method: 'GET' })).status, 404);
-
   const base = await start(t, service);
+  for (const headers of [
+    { Origin: base },
+    { Origin: 'null' },
+    { 'Sec-Fetch-Site': 'cross-site' },
+    { Host: 'unapproved.example', 'X-Forwarded-Host': new URL(base).host },
+  ]) {
+    assert.equal((await send(base, { headers })).status, 403);
+  }
+  for (const method of ['GET', 'DELETE', 'PUT', 'PATCH', 'OPTIONS']) {
+    const response = await send(base, { method });
+    assert.equal(response.status, 405, method);
+    assert.equal(response.headers.allow, 'POST');
+  }
+  for (const path of ['/api/dashboard', '/api/runs/123', '/healthz']) {
+    const response = await send(base, { path });
+    assert.equal(response.status, 405, path);
+    assert.equal(response.headers.allow, 'GET');
+  }
+});
+
+test('an optional MCP token requires a valid bearer header', async t => {
+  const service = { get() { assert.fail('catalog requests cannot fetch release data'); } };
+  const base = await start(t, service, { mcpToken: token });
   for (const options of [
     {},
     { headers: { Authorization: `Bearer ${'z'.repeat(token.length)}` } },
@@ -89,24 +108,11 @@ test('the MCP route is opt-in and rejects unauthenticated, browser and unapprove
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.ok(!response.body.includes(token));
   }
-  for (const headers of [
-    { Origin: base },
-    { Origin: 'null' },
-    { 'Sec-Fetch-Site': 'cross-site' },
-    { Host: 'unapproved.example', 'X-Forwarded-Host': new URL(base).host },
-  ]) {
-    assert.equal((await send(base, { headers: { ...authorization, ...headers } })).status, 403);
-  }
-  for (const method of ['GET', 'DELETE', 'PUT', 'PATCH', 'OPTIONS']) {
-    const response = await send(base, { method, headers: authorization });
-    assert.equal(response.status, 405, method);
-    assert.equal(response.headers.allow, 'POST');
-  }
-  for (const path of ['/api/dashboard', '/api/runs/123', '/healthz']) {
-    const response = await send(base, { path, headers: authorization });
-    assert.equal(response.status, 405, path);
-    assert.equal(response.headers.allow, 'GET');
-  }
+  assert.equal((await send(base, { headers: { ...authorization, Origin: base } })).status, 403);
+  assert.equal((await send(base, { method: 'GET', headers: authorization })).status, 405);
+  const catalog = await rpc(base, 'tools/list', {}, { headers: authorization });
+  assert.equal(catalog.status, 200);
+  assert.deepEqual(message(catalog).result.tools.map(tool => tool.name).sort(), ['get_environment_status', 'list_releases']);
 });
 
 test('modern Streamable HTTP lists only read tools and returns bounded release and environment evidence', async t => {
@@ -207,7 +213,7 @@ test('modern Streamable HTTP lists only read tools and returns bounded release a
   const mismatchedMethod = await rpc(base, 'tools/list', {}, { headers: { 'Mcp-Method': 'tools/call' } });
   assert.equal(mismatchedMethod.status, 400);
   assert.equal(message(mismatchedMethod).error.code, -32020);
-  const oversized = await send(base, { headers: authorization, body: ' '.repeat(33 * 1024) });
+  const oversized = await send(base, { body: ' '.repeat(33 * 1024) });
   assert.equal(oversized.status, 413);
 });
 

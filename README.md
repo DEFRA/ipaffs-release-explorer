@@ -35,17 +35,16 @@ No live log files or credentials are saved in the application directory.
 
 ## Read-only MCP
 
-Release Explorer can serve MCP over Streamable HTTP at `/mcp`. Set
-`RELEASE_EXPLORER_MCP_TOKEN` in the server environment to enable the endpoint.
-Generate an independent random token, for example with
-`node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
-With the variable unset, `/mcp` returns 404.
+Release Explorer serves MCP over Streamable HTTP at `/mcp` by default. Point a
+native MCP client at `http://127.0.0.1:4317/mcp` locally or at `/mcp` on the
+existing internal DEV HTTPS ingress. The endpoint uses the same network boundary
+and allowed hosts as the dashboard, accepts POST and rejects browser-origin requests.
 
-Point a native MCP client at `http://127.0.0.1:4317/mcp` locally and configure
-it to send `Authorization: Bearer <token>` on each request.
-For DEV, use the existing internal HTTPS ingress and configure the
-[Kubernetes Secret reference](deploy/README.md#read-only-mcp). The endpoint
-requires POST and rejects browser-origin requests.
+To require bearer authentication on `/mcp`, set `RELEASE_EXPLORER_MCP_TOKEN`
+on the server and configure the client to send `Authorization: Bearer <token>`
+on each request. Generate an independent random token, for example with
+`node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+For DEV, set the token through a [Kubernetes Secret reference](deploy/README.md#read-only-mcp).
 
 - `get_environment_status` shows the last successful application deployment,
   the latest attempt, latest environment QA and last recorded infrastructure

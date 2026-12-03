@@ -16,7 +16,6 @@ trap cleanup EXIT
 docker build --pull --platform linux/amd64 --tag "$image" --file Dockerfile .
 container_id=$(docker run --detach --rm --platform linux/amd64 \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --env RELEASE_EXPLORER_MCP_TOKEN=synthetic-container-smoke-test-token \
   --env-file .env.example "$image")
 
 # No host port is exposed. Exercise the running image from inside its container.
@@ -45,21 +44,37 @@ docker exec "$container_id" node --input-type=module -e '
   assert.equal((await sample.json()).mode, "sample");
   const write = await fetch(`${base}/api/dashboard`, {method: "POST", signal: AbortSignal.timeout(5000)});
   assert.equal(write.status, 405);
-  const mcp = await fetch(`${base}/mcp`, {method: "POST", signal: AbortSignal.timeout(5000)});
-  assert.equal(mcp.status, 401);
-  const initialize = await fetch(`${base}/mcp`, {
+  assert.equal(process.env.RELEASE_EXPLORER_MCP_TOKEN, undefined, "The image must exercise default MCP access");
+  const version = "2025-11-25";
+  const mcp = (message, headers = {}) => fetch(`${base}/mcp`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.RELEASE_EXPLORER_MCP_TOKEN}`,
       Accept: "application/json, text/event-stream",
       "Content-Type": "application/json",
+      ...headers,
     },
-    body: JSON.stringify({jsonrpc: "2.0", id: 1, method: "initialize", params: {
-      protocolVersion: "2025-11-25", clientInfo: {name: "container-smoke", version: "1.0.0"}, capabilities: {},
-    }}),
+    body: JSON.stringify({jsonrpc: "2.0", ...message}),
     signal: AbortSignal.timeout(5000),
   });
-  assert.equal(initialize.status, 200);
-  assert.match(await initialize.text(), /ipaffs-release-explorer/);
-  console.log("Container smoke passed: health, UI, sample data, non-root execution, read-only API and authenticated MCP initialization.");
+  const result = async response => {
+    assert.equal(response.status, 200);
+    if (response.headers.get("content-type")?.startsWith("text/event-stream")) {
+      const data = (await response.text()).split("\n").find(line => line.startsWith("data:") && line.slice(5).trim());
+      assert.ok(data, "MCP event stream must contain a JSON-RPC result");
+      return JSON.parse(data.slice(5)).result;
+    }
+    return (await response.json()).result;
+  };
+  const initialized = await result(await mcp({id: 1, method: "initialize", params: {
+    protocolVersion: version, clientInfo: {name: "container-smoke", version: "1.0.0"}, capabilities: {},
+  }}));
+  assert.equal(initialized.protocolVersion, version);
+  assert.equal(initialized.serverInfo.name, "ipaffs-release-explorer");
+  const versionHeader = {"MCP-Protocol-Version": version};
+  const notification = await mcp({method: "notifications/initialized"}, versionHeader);
+  assert.equal(notification.status, 202);
+  const catalog = await result(await mcp({id: 2, method: "tools/list"}, versionHeader));
+  assert.deepEqual(catalog.tools.map(tool => tool.name).sort(), ["get_environment_status", "list_releases"]);
+  assert.ok(catalog.tools.every(tool => tool.annotations.readOnlyHint === true));
+  console.log("Container smoke passed: health, UI, sample data, non-root execution, read-only API and default MCP discovery.");
 '

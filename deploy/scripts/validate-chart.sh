@@ -50,7 +50,7 @@ helm template chart-validation "$chart" --namespace validation \
   "${values[@]}" "${ingress_values[@]}" > "$temp_dir/ingress.yaml"
 helm template chart-validation "$chart" --namespace validation \
   "${values[@]}" "${ingress_values[@]}" --set-string mcp.existingSecret=explorer-mcp.dev \
-  > "$temp_dir/mcp-enabled.yaml"
+  > "$temp_dir/mcp-bearer.yaml"
 helm template chart-validation "$chart" --namespace validation \
   "${values[@]}" "${ingress_values[@]}" --set-string ingress.tlsSecretName=explorer-tls \
   > "$temp_dir/ingress-secret.yaml"
@@ -74,13 +74,13 @@ const configValue = (yaml, name) => JSON.parse(resource(yaml, 'ConfigMap').match
 const configChecksum = yaml => resource(yaml, 'Deployment').match(/^        checksum\/config: (.+)$/m)[1];
 
 const baseline = read('rendered.yaml');
-assert(!baseline.includes('RELEASE_EXPLORER_MCP_TOKEN'), 'MCP must be disabled by default');
-const mcpEnabled = read('mcp-enabled.yaml');
-assert.match(resource(mcpEnabled, 'Deployment'),
+assert(!baseline.includes('RELEASE_EXPLORER_MCP_TOKEN'), 'MCP must not require a token by default');
+const mcpBearer = read('mcp-bearer.yaml');
+assert.match(resource(mcpBearer, 'Deployment'),
   /- name: RELEASE_EXPLORER_MCP_TOKEN\n\s+valueFrom:\n\s+secretKeyRef:\n\s+name: "explorer-mcp\.dev"\n\s+key: token\n/);
-assert.equal(resource(mcpEnabled, 'Secret'), undefined, 'The MCP token must come from an existing Secret');
+assert.equal(resource(mcpBearer, 'Secret'), undefined, 'The MCP token must come from an existing Secret');
 for (const kind of ['ConfigMap', 'Ingress', 'Service']) {
-  assert.equal(resource(mcpEnabled, kind), resource(read('ingress.yaml'), kind), `MCP must not change ${kind}`);
+  assert.equal(resource(mcpBearer, kind), resource(read('ingress.yaml'), kind), `MCP bearer authentication must not change ${kind}`);
 }
 for (const name of ['rendered.yaml', 'namespace-reader.yaml']) {
   const yaml = read(name);

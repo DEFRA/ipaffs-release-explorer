@@ -122,8 +122,8 @@ function digest(value) {
   return createHash('sha256').update(value).digest();
 }
 
-export function createMcpEndpoint(token, service) {
-  const expected = digest(token);
+export function createMcpEndpoint(service, token) {
+  const expected = token === undefined ? undefined : digest(token);
   const handler = createMcpHandler(() => createTools(service), {
     maxRequestBodySize, maxSubscriptions: 0,
   });
@@ -139,9 +139,11 @@ export function createMcpEndpoint(token, service) {
     if (request.headers.origin !== undefined || request.headers['sec-fetch-site'] === 'cross-site') {
       return response.writeHead(403).end();
     }
-    const supplied = /^Bearer +([A-Za-z0-9_-]{32,128})$/i.exec(request.headers.authorization || '')?.[1];
-    if (!supplied || !timingSafeEqual(expected, digest(supplied))) {
-      return response.writeHead(401, { 'WWW-Authenticate': 'Bearer realm="release-explorer"' }).end();
+    if (expected) {
+      const supplied = /^Bearer +([A-Za-z0-9_-]{32,128})$/i.exec(request.headers.authorization || '')?.[1];
+      if (!supplied || !timingSafeEqual(expected, digest(supplied))) {
+        return response.writeHead(401, { 'WWW-Authenticate': 'Bearer realm="release-explorer"' }).end();
+      }
     }
     if (request.method !== 'POST') return response.writeHead(405, { Allow: 'POST' }).end();
     return handle(request, response);

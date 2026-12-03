@@ -61,7 +61,7 @@ test('ADO destination and pipeline identifiers must be explicitly configured', (
   }
 });
 
-test('MCP requires a separately configured bearer token', () => {
+test('MCP bearer authentication is optional and validates configured tokens', () => {
   assert.equal(loadConfig(environment).mcpToken, undefined);
   const token = 'aB0_-'.repeat(8);
   assert.equal(loadConfig({ ...environment, RELEASE_EXPLORER_MCP_TOKEN: token }).mcpToken, token);
