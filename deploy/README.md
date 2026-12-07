@@ -30,7 +30,8 @@ public repository. Populate it from your existing DEV configuration:
 | `resourceGroupName` | DEV AKS resource group |
 | `kubernetesCluster` | DEV AKS name |
 | `acrName` | Existing DEV ACR name |
-| `ingressHost` | Full internal DNS hostname covered by the NGINX controller's certificate |
+| `ingressHost` | Full internal DNS hostname covered by the certificate served by the Ingress |
+| `ingressKeyVaultCertificateName` | Optional name of an existing certificate in the platform's certificate Key Vault |
 | `ingressSkipTlsVerify` | Optional: exact `true` skips certificate verification only for the DEV ingress health check; omitted or `false` verifies certificates |
 | `MCP_EXISTING_SECRET` | Optional name of an existing Kubernetes Secret that requires bearer authentication for `/mcp` |
 | `ADO_ORGANIZATION` | `https://dev.azure.com/<your-organisation>` |
@@ -323,13 +324,24 @@ it out of this public repository. Point that hostname at the existing internal
 load balancer, or use a name already covered by the environment's wildcard DNS.
 The chart does not create DNS records or a new ingress controller.
 
-By default `ingress.tlsSecretName` is empty: the Ingress declares TLS hosts but
-omits `secretName`, allowing NGINX to use its configured default certificate. This
-avoids copying certificate material into the app namespace. The shared certificate
-must cover the chosen hostname and be trusted by browsers and the deployment
-agent. If a different certificate is needed, set `ingress.tlsSecretName` to an
-existing TLS Secret in the app namespace. The chart does not create that Secret.
+By default the Ingress uses the NGINX controller’s configured certificate.
+The certificate must cover the chosen hostname and be trusted by browsers and
+the deployment agent.
 See the [NGINX default certificate documentation](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/tls.md#default-ssl-certificate).
+
+For a dedicated certificate, set `ingressKeyVaultCertificateName` in
+`ReleaseExplorerDEV`. Use the name of a certificate with the required DNS name,
+a trusted chain and an exportable PKCS#12 private key. The platform’s
+`external-secrets-azure-ccoe` ClusterSecretStore must be available and able to
+read the certificate’s backing secret. External Secrets Operator syncs the
+latest version hourly into the release namespace and the Ingress serves it.
+The deployment identity needs to manage the release’s ExternalSecret.
+Omit `ingressSkipTlsVerify` or set it to `false` to verify the served certificate
+in the deployment health check.
+
+For direct Helm deployments, set either `ingress.keyVaultCertificateName` or
+`ingress.tlsSecretName`. The latter references an existing TLS Secret in the
+release namespace.
 
 The deployment checks HTTPS `/healthz` from the DEV agent with certificate
 verification by default. While a DEV certificate mismatch is being resolved,

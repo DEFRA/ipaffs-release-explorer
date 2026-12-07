@@ -56,8 +56,9 @@ ingress:
   enabled: false
   className: nginx
   host: ""
-  # Leave empty to use the ingress controller's default TLS certificate.
+  # Use the ingress controller's default certificate when both settings are empty.
   tlsSecretName: ""
+  keyVaultCertificateName: ""
 
 resources:
   requests:

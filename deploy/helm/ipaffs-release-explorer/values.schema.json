@@ -97,17 +97,21 @@
     },
     "ingress": {
       "type": "object",
-      "required": ["enabled", "className", "host", "tlsSecretName"],
+      "required": ["enabled", "className", "host", "tlsSecretName", "keyVaultCertificateName"],
       "properties": {
         "enabled": {"type": "boolean"},
         "className": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$", "maxLength": 253},
         "host": {"type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)+$", "not": {"pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$"}},
-        "tlsSecretName": {"type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"}
+        "tlsSecretName": {"type": "string", "maxLength": 253, "pattern": "^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$"},
+        "keyVaultCertificateName": {"type": "string", "maxLength": 127, "pattern": "^[a-zA-Z0-9-]*$"}
       },
       "allOf": [
         {
           "if": {"properties": {"enabled": {"const": true}}},
           "then": {"properties": {"host": {"minLength": 1}}}
+        },
+        {
+          "not": {"properties": {"tlsSecretName": {"minLength": 1}, "keyVaultCertificateName": {"minLength": 1}}}
         }
       ],
       "additionalProperties": false

@@ -1,0 +1,25 @@
+{{- if and .Values.ingress.enabled .Values.ingress.keyVaultCertificateName }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ include "explorer.ingressCertificateSecretName" . | quote }}
+  labels:
+    {{- include "explorer.labels" . | nindent 4 }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: external-secrets-azure-ccoe
+  target:
+    name: {{ include "explorer.ingressCertificateSecretName" . | quote }}
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/tls
+      data:
+        tls.crt: "{{ `{{ .pkcs12 | b64dec | pkcs12cert }}` }}"
+        tls.key: "{{ `{{ .pkcs12 | b64dec | pkcs12key }}` }}"
+  data:
+    - secretKey: pkcs12
+      remoteRef:
+        key: {{ printf "secret/%s" .Values.ingress.keyVaultCertificateName | quote }}
+{{- end }}

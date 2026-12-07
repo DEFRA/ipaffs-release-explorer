@@ -163,6 +163,7 @@ stages:
                         DEV_B2B_URL: $(DEV_B2B_URL)
                         RELEASE_CALENDAR_ID: $(RELEASE_CALENDAR_ID)
                         INGRESS_HOST: $(ingressHost)
+                        INGRESS_KEY_VAULT_CERTIFICATE_NAME: $(ingressKeyVaultCertificateName)
                         INGRESS_SKIP_TLS_VERIFY: $(ingressSkipTlsVerify)
                         MCP_EXISTING_SECRET: $(MCP_EXISTING_SECRET)
                         ARTIFACT_DIR: $(Pipeline.Workspace)/release-explorer

@@ -62,6 +62,15 @@ if [[ ${#INGRESS_HOST} -gt 253 || "$INGRESS_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0
   echo 'INGRESS_HOST must be a lowercase DNS hostname without a scheme, port or path.' >&2
   exit 1
 fi
+INGRESS_KEY_VAULT_CERTIFICATE_NAME=${INGRESS_KEY_VAULT_CERTIFICATE_NAME:-}
+# shellcheck disable=SC2016
+if [[ "$INGRESS_KEY_VAULT_CERTIFICATE_NAME" == '$(ingressKeyVaultCertificateName)' ]]; then
+  INGRESS_KEY_VAULT_CERTIFICATE_NAME=''
+fi
+if [[ ! "$INGRESS_KEY_VAULT_CERTIFICATE_NAME" =~ ^[a-zA-Z0-9-]{0,127}$ ]]; then
+  echo 'INGRESS_KEY_VAULT_CERTIFICATE_NAME must be an Azure Key Vault certificate name.' >&2
+  exit 1
+fi
 MCP_EXISTING_SECRET=${MCP_EXISTING_SECRET:-}
 # shellcheck disable=SC2016
 if [[ "$MCP_EXISTING_SECRET" == '$(MCP_EXISTING_SECRET)' ]]; then
@@ -156,6 +165,7 @@ jq -n --arg repository "$repository" --arg digest "$digest" \
   --arg clientId "$IDENTITY_CLIENT_ID" --arg tenantId "$IDENTITY_TENANT_ID" \
   --arg organization "$ADO_ORGANIZATION" --arg project "$ADO_PROJECT" \
   --arg ingressHost "$INGRESS_HOST" --arg mcpExistingSecret "$MCP_EXISTING_SECRET" \
+  --arg ingressKeyVaultCertificateName "$INGRESS_KEY_VAULT_CERTIFICATE_NAME" \
   --arg devB2cUrl "$DEV_B2C_URL" --arg devB2bUrl "$DEV_B2B_URL" \
   --arg releaseCalendarId "$RELEASE_CALENDAR_ID" \
   --argjson dev "$ADO_DEV_PIPELINE_ID" --argjson createRelease "$ADO_CREATE_RELEASE_PIPELINE_ID" \
@@ -164,7 +174,7 @@ jq -n --arg repository "$repository" --arg digest "$digest" \
   --argjson scan "${ADO_SCAN_PIPELINE_ID:-null}" \
   --argjson secretExpiry "${ADO_SECRET_EXPIRY_PIPELINE_ID:-null}" \
   '{image:{repository:$repository,digest:$digest}, workloadIdentity:{clientId:$clientId,tenantId:$tenantId},
-    ingress:{host:$ingressHost},
+    ingress:{host:$ingressHost,keyVaultCertificateName:$ingressKeyVaultCertificateName},
     mcp:{existingSecret:$mcpExistingSecret},
     devUrls:{b2c:$devB2cUrl,b2b:$devB2bUrl},
     releaseCalendarId:$releaseCalendarId,

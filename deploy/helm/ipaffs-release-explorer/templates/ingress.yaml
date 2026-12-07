@@ -13,7 +13,9 @@ spec:
   tls:
     - hosts:
         - {{ .Values.ingress.host | quote }}
-      {{- if .Values.ingress.tlsSecretName }}
+      {{- if .Values.ingress.keyVaultCertificateName }}
+      secretName: {{ include "explorer.ingressCertificateSecretName" . | quote }}
+      {{- else if .Values.ingress.tlsSecretName }}
       secretName: {{ .Values.ingress.tlsSecretName | quote }}
       {{- end }}
   rules:

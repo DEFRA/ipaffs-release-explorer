@@ -2,6 +2,10 @@
 {{- .Release.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{- define "explorer.ingressCertificateSecretName" -}}
+{{- printf "%s-tls" (include "explorer.name" .) -}}
+{{- end -}}
+
 {{- define "explorer.selectorLabels" -}}
 app.kubernetes.io/name: ipaffs-release-explorer
 app.kubernetes.io/instance: {{ .Release.Name }}

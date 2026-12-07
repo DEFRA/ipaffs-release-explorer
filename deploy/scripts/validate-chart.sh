@@ -58,7 +58,11 @@ helm template chart-validation "$chart" --namespace validation \
   "${values[@]}" "${ingress_values[@]}" --set-string ingress.tlsSecretName=explorer-tls \
   > "$temp_dir/ingress-secret.yaml"
 helm template chart-validation "$chart" --namespace validation \
+  "${values[@]}" "${ingress_values[@]}" --set-string ingress.keyVaultCertificateName=Explorer-Certificate-1 \
+  > "$temp_dir/ingress-key-vault.yaml"
+helm template chart-validation "$chart" --namespace validation \
   "${values[@]}" --set-string ingress.host=explorer.dev.example.test \
+  --set-string ingress.keyVaultCertificateName=Explorer-Certificate-1 \
   > "$temp_dir/disabled-ingress.yaml"
 
 node --input-type=module - "$temp_dir" <<'NODE'
@@ -142,11 +146,16 @@ assert.deepEqual(allowedHosts(configuredUrls), allowedHosts(baseline),
 for (const name of ['rendered.yaml', 'disabled-ingress.yaml']) {
   const yaml = read(name);
   assert.equal(resource(yaml, 'Ingress'), undefined, `${name}: disabled ingress must not render`);
+  assert.equal(resource(yaml, 'ExternalSecret'), undefined, 'Disabled ingress must not sync a certificate');
   assert(!allowedHosts(yaml).some(host => host.startsWith('explorer.dev.example.test')),
     'A disabled ingress must not extend the application host allowlist');
 }
 
-for (const name of ['ingress.yaml', 'ingress-secret.yaml']) {
+for (const [name, tlsSecretName] of [
+  ['ingress.yaml', undefined],
+  ['ingress-secret.yaml', 'explorer-tls'],
+  ['ingress-key-vault.yaml', 'chart-validation-tls'],
+]) {
   const yaml = read(name);
   const ingress = resource(yaml, 'Ingress');
   assert(ingress, 'Enabled ingress must render');
@@ -165,12 +174,27 @@ for (const name of ['ingress.yaml', 'ingress-secret.yaml']) {
   }
   assert(!hosts.includes('explorer.dev.example.test:80'), 'HTTP must redirect before reaching the app');
   assert(!hosts.includes('*'), 'The application host allowlist must remain explicit');
-  if (name === 'ingress.yaml') {
+  if (tlsSecretName === undefined) {
     assert(!ingress.includes('secretName:'), 'Default certificate mode must omit secretName');
   } else {
-    assert.match(ingress, /\n      secretName: "explorer-tls"\n/);
+    assert(ingress.includes(`\n      secretName: "${tlsSecretName}"\n`));
+  }
+  if (name !== 'ingress-key-vault.yaml') {
+    assert.equal(resource(yaml, 'ExternalSecret'), undefined);
   }
 }
+const keyVaultIngress = read('ingress-key-vault.yaml');
+const certificate = resource(keyVaultIngress, 'ExternalSecret');
+assert.match(certificate, /\napiVersion: external-secrets\.io\/v1\n/);
+assert.match(certificate, /\nmetadata:\n  name: "chart-validation-tls"\n/);
+assert.match(certificate, /\n  refreshInterval: 1h\n/);
+assert.match(certificate, /\n    kind: ClusterSecretStore\n    name: external-secrets-azure-ccoe\n/);
+assert.match(certificate, /\n  target:\n    name: "chart-validation-tls"\n    creationPolicy: Owner\n/);
+assert.match(certificate, /\n      type: kubernetes\.io\/tls\n/);
+assert(certificate.includes('tls.crt: "{{ .pkcs12 | b64dec | pkcs12cert }}"'));
+assert(certificate.includes('tls.key: "{{ .pkcs12 | b64dec | pkcs12key }}"'));
+assert.match(certificate, /\n        key: "secret\/Explorer-Certificate-1"\n/);
+assert.equal(resource(keyVaultIngress, 'Secret'), undefined, 'External Secrets Operator materialises the TLS Secret');
 NODE
 
 # Required identity and immutable image configuration must fail closed.
@@ -213,6 +237,8 @@ for invalid_host in '' localhost https://explorer.dev.example.test explorer.dev.
 done
 expect_invalid_ingress --set-string ingress.className=Invalid_Class
 expect_invalid_ingress --set-string ingress.tlsSecretName=Invalid_Secret
+expect_invalid_ingress --set-string ingress.keyVaultCertificateName=secret/explorer
+expect_invalid_ingress --set-string ingress.keyVaultCertificateName=explorer --set-string ingress.tlsSecretName=explorer-tls
 
 # Canonical DEV links are optional, but a configured pair must be safe to expose.
 expect_invalid_dev_urls() {

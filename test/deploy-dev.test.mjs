@@ -161,6 +161,31 @@ test('DEV passes only the optional MCP Secret name to Helm', async t => {
   assert.doesNotMatch(pipeline, /RELEASE_EXPLORER_MCP_TOKEN/);
 });
 
+test('DEV passes the optional Key Vault certificate name to Helm', async t => {
+  const run = await fixture(t);
+  const name = 'INGRESS_KEY_VAULT_CERTIFICATE_NAME';
+  for (const [overrides, keyVaultCertificateName] of [
+    [{}, ''],
+    [{ [name]: '' }, ''],
+    [{ [name]: '$(ingressKeyVaultCertificateName)' }, ''],
+    [{ [name]: 'Explorer-Certificate-1' }, 'Explorer-Certificate-1'],
+  ]) {
+    const result = await run(overrides);
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.values.ingress, {
+      host: 'explorer.example.invalid', keyVaultCertificateName,
+    });
+  }
+  for (const value of ['secret/explorer', 'Invalid_Name', '$(anotherMacro)', 'a'.repeat(128)]) {
+    const result = await run({ [name]: value });
+    assert.notEqual(result.code, 0);
+    assert.match(result.stderr, /must be an Azure Key Vault certificate name/);
+    assert.deepEqual(result.calls, [], 'Invalid configuration must fail before accessing Azure or Helm');
+  }
+  const pipeline = await readFile(join(directory, 'pipeline.yaml'), 'utf8');
+  assert.ok(pipeline.includes(`${name}: $(ingressKeyVaultCertificateName)`));
+});
+
 test('DEV passes the optional validated release calendar ID to Helm', async t => {
   const run = await fixture(t);
   const configuredId = 'example.release+calendar@group.calendar.google.com';
