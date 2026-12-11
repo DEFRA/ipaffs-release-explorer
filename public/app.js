@@ -815,11 +815,15 @@ function releaseProgress(release) {
 
 const infrastructurePromotion = ['TST', 'PRE', 'PRD'];
 
+function infrastructureVersionLabel(tag) {
+  return `Infra ${tag}`;
+}
+
 function infrastructureVersionSummary(infrastructure, environment) {
   const dev = environment === 'DEV';
   const availability = dev ? infrastructure?.devLatestAvailability ?? infrastructure?.devAvailability : infrastructure?.availability;
   const record = dev ? infrastructure?.latestDev : infrastructure?.latestSuccessful?.[environment];
-  const version = dev ? record?.commit && `main · ${shortCommit(record.commit)}` : record?.tag && `Tag ${record.tag}`;
+  const version = dev ? record?.commit && `main · ${shortCommit(record.commit)}` : record?.tag && infrastructureVersionLabel(record.tag);
   const section = node('section', 'infrastructure-version-summary');
   section.setAttribute('aria-label', `Infrastructure version for ${environment}`);
   section.append(node('span', 'infrastructure-version-label', 'Infrastructure version'));
@@ -863,7 +867,7 @@ function infrastructureStep(environment, release) {
     pending: ['Pending', 'neutral'], skipped: ['Skipped', 'neutral'], unavailable: ['Evidence unavailable', 'neutral'],
     noevidence: [dev ? 'No matching apply recorded' : 'No evidence recorded', 'neutral'],
   }[status] || ['Outcome unknown', 'neutral'];
-  const context = `Infrastructure tag ${release.tag}, ${environment}`;
+  const context = `${infrastructureVersionLabel(release.tag)}, ${environment}`;
   return append(node('li'), append(node('div', `progress-step progress-${tone}`),
     node('span', 'progress-environment', dev ? 'DEV · Main branch' : environment),
     node('span', 'progress-label', label), infrastructureRecord(record, context),
@@ -888,7 +892,7 @@ function renderInfrastructure() {
   infrastructurePromotion.forEach((environment) => {
     const record = data.latestSuccessful?.[environment];
     latest.append(append(node('li'), append(node('div', `progress-step progress-${record ? 'success' : 'neutral'}`),
-      node('span', 'progress-environment', environment), node('span', 'progress-label', record ? `Tag ${record.tag}` : 'No success recorded'),
+      node('span', 'progress-environment', environment), node('span', 'progress-label', record ? infrastructureVersionLabel(record.tag) : 'No success recorded'),
       infrastructureRecord(record, `Latest recorded infrastructure deployment in ${environment}`))));
   });
   container.append(append(node('section', 'releases-section'),
@@ -896,13 +900,14 @@ function renderInfrastructure() {
 
   const list = node('div', 'release-list');
   for (const release of releases) {
+    const version = infrastructureVersionLabel(release.tag);
     const commit = node('span', 'mono', release.commit ? `Commit ${shortCommit(release.commit)}` : 'Commit unknown');
     if (release.commit) commit.title = release.commit;
     const progress = node('ol', 'release-progress infrastructure-progress');
-    progress.setAttribute('aria-label', `Recorded progression for infrastructure tag ${release.tag}`);
+    progress.setAttribute('aria-label', `Recorded progression for ${version}`);
     for (const environment of ['DEV', ...infrastructurePromotion]) progress.append(infrastructureStep(environment, release));
     list.append(append(node('article', 'release-group'), append(node('div', 'release-patch infrastructure-release'),
-      append(node('div', 'patch-heading'), node('h4', 'patch-version', `Tag ${release.tag}`), append(node('div', 'patch-meta'), commit)), progress)));
+      append(node('div', 'patch-heading'), node('h4', 'patch-version', version), append(node('div', 'patch-meta'), commit)), progress)));
   }
   container.append(append(node('section', 'releases-section'), append(node('div', 'section-heading'), node('h3', '', 'Tag progression')),
     data.devAvailability === 'unavailable' ? node('p', 'infrastructure-notice', 'DEV main-branch apply history is unavailable in this scan.') : null,
