@@ -44,17 +44,18 @@ test('infrastructure progression separates the DEV apply from tag promotion and 
     } }],
   });
   const latest = descendants(content).find(child => child.className === 'release-progress infrastructure-latest');
-  assert.match(latest.textContent, /TST Tag 1.1 .* Run #201/);
+  assert.match(latest.textContent, /TST Infra 1\.1 .* Run #201/);
   assert.match(latest.textContent, /PRE No success recorded PRD No success recorded/);
   const progress = descendants(content).find(child => child.tagName === 'ol');
-  assert.equal(progress.attributes['aria-label'], 'Recorded progression for infrastructure tag 1.1');
+  assert.equal(progress.attributes['aria-label'], 'Recorded progression for Infra 1.1');
+  assert.equal(descendants(content).find(child => child.tagName === 'h4').textContent, 'Infra 1.1');
   assert.match(progress.children[0].textContent, /DEV · Main branch Applied.*Run #101/);
   assert.match(progress.children[1].textContent, /TST Failed.*Run #202.*Earlier success.*Run #201/);
   assert.match(progress.children[2].textContent, /PRE Awaiting approval.*Run #201/);
   assert.equal(progress.children[3].textContent, 'PRD Pending');
   const link = descendants(progress.children[2]).find(child => child.tagName === 'a');
   assert.equal(link.href, evidence(201).runUrl);
-  assert.match(link.attributes['aria-label'], /GateToPRE/);
+  assert.match(link.attributes['aria-label'], /Infra 1\.1, PRE, Run #201, GateToPRE/);
   assert.match(content.textContent, /Commit ffffffff/);
   assert.match(content.textContent, /The scan limit was reached/);
 });
@@ -76,13 +77,13 @@ test('overview cards show the applied DEV main commit and the last successful ta
   const sections = environmentVersions({ availability: 'available', devAvailability: 'available',
     latestDev: { ...evidence(101, 'PrivateLink'), commit },
     latestSuccessful: {
-      TST: { ...evidence(203, 'TST_Complete'), tag: '1.2', commit },
+      TST: { ...evidence(203, 'TST_Complete'), tag: '2', commit },
       PRE: { ...evidence(202, 'PRE_Complete'), tag: '1.1', commit },
       PRD: { ...evidence(201, 'PRD_Complete'), tag: '1', commit },
     },
   });
   const environments = ['DEV', 'TST', 'PRE', 'PRD'];
-  const versions = ['main · 12345678', 'Tag 1.2', 'Tag 1.1', 'Tag 1'];
+  const versions = ['main · 12345678', 'Infra 2', 'Infra 1.1', 'Infra 1'];
   const runs = [101, 203, 202, 201];
   sections.forEach((section, index) => {
     assert.equal(section.className, 'infrastructure-version-summary');
@@ -103,7 +104,7 @@ test('overview distinguishes source availability and does not promote an in-flig
     releases: [{ tag: '1.2', environments: { PRE: { status: 'awaitingApproval' } } }],
   });
   assert.deepEqual(sections.map(section => section.children[1].textContent),
-    ['Unavailable', 'Tag 1.1', 'No version recorded', 'No version recorded']);
+    ['Unavailable', 'Infra 1.1', 'No version recorded', 'No version recorded']);
   assert.equal(sections.flatMap(descendants).some(element => element.tagName === 'a'), false);
 
   const independentDev = environmentVersions({ availability: 'unavailable', devAvailability: 'available',
